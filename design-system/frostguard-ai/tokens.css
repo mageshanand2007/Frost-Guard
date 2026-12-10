@@ -1,0 +1,438 @@
+/**
+ * FrostGuard AI — Reusable Design Tokens
+ * Toronto Winter Emergency Response Platform
+ *
+ * Architecture: Three-Layer (Primitive -> Semantic -> Component)
+ * Default Theme: Command Dark (:root, [data-theme="command-dark"])
+ * Companion Theme: Daylight Field ([data-theme="daylight-field"])
+ *
+ * Do not hardcode hex values or ad-hoc spacing inside components.
+ * Import this file once at the application root and reference var(--*).
+ */
+
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+/* ==========================================================================
+   1. PRIMITIVE TOKENS
+   ========================================================================== */
+
+:root {
+  /* Color Primitives */
+  --fg-white: #FFFFFF;
+
+  --fg-navy-950: #060E1A;
+  --fg-navy-900: #0B1626;
+  --fg-navy-850: #102036;
+  --fg-navy-800: #162B47;
+  --fg-navy-750: #1C3454;
+  --fg-navy-725: #163759;
+  --fg-navy-700: #223D61;
+  --fg-navy-600: #32537D;
+
+  --fg-ice-50: #EFF8FF;
+  --fg-ice-100: #F0F9FF;
+  --fg-ice-200: #BAE6FD;
+  --fg-ice-400: #56C2F6;
+  --fg-ice-500: #0284C7;
+  --fg-ice-600: #0E5A9E;
+  --fg-ice-700: #0B467C;
+  --fg-ice-750: #0369A1;
+  --fg-ice-800: #0B3B6E;
+  --fg-ice-900: #082C54;
+  --fg-ice-925: #1D4E78;
+  --fg-ice-950: #0E253D;
+  --fg-ice-975: #102B46;
+
+  --fg-slate-50: #F1F5F9;
+  --fg-slate-100: #F8FAFC;
+  --fg-slate-200: #E2E8F0;
+  --fg-slate-250: #E8F1FA;
+  --fg-slate-275: #DCEDFC;
+  --fg-slate-300: #CBD5E1;
+  --fg-slate-400: #94A3B8;
+  --fg-slate-450: #849BB5;
+  --fg-slate-500: #64748B;
+  --fg-slate-600: #475569;
+  --fg-slate-700: #334155;
+  --fg-slate-900: #091526;
+
+  --fg-red-50: #FEF2F2;
+  --fg-red-200: #FECACA;
+  --fg-red-400: #F87171;
+  --fg-red-700: #B91C1C;
+  --fg-red-800: #991B1B;
+  --fg-red-900: #7F1D1D;
+  --fg-red-950: #2A1215;
+
+  --fg-orange-50: #FFF7ED;
+  --fg-orange-200: #FED7AA;
+  --fg-orange-400: #FB923C;
+  --fg-orange-700: #C2410C;
+  --fg-orange-900: #7C2D12;
+  --fg-orange-950: #2A190C;
+
+  --fg-emerald-50: #ECFDF5;
+  --fg-emerald-200: #A7F3D0;
+  --fg-emerald-300: #6EE7B7;
+  --fg-emerald-600: #059669;
+  --fg-emerald-700: #047857;
+  --fg-emerald-900: #145343;
+  --fg-emerald-950: #0B2620;
+
+  /* Typography Primitives */
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --font-size-2xs: 0.6875rem; /* 11px */
+  --font-size-xs: 0.75rem;    /* 12px */
+  --font-size-sm: 0.8125rem;  /* 13px */
+  --font-size-base: 0.875rem; /* 14px */
+  --font-size-lg: 1rem;       /* 16px */
+  --font-size-xl: 1.25rem;    /* 20px */
+  --font-size-2xl: 1.5rem;    /* 24px */
+
+  --line-height-2xs: 1rem;     /* 16px */
+  --line-height-sm: 1.125rem;  /* 18px */
+  --line-height-base: 1.25rem; /* 20px */
+  --line-height-xl: 1.75rem;   /* 28px */
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --letter-spacing-tighter: -0.02em;
+  --letter-spacing-tight: -0.015em;
+  --letter-spacing-normal: 0em;
+  --letter-spacing-wide: 0.02em;
+  --letter-spacing-wider: 0.04em;
+
+  /* Spacing Scale (4px rhythm, density 8/10) */
+  --space-0: 0px;
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 24px;
+  --space-7: 32px;
+
+  /* Radii */
+  --radius-none: 0px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-full: 9999px;
+
+  /* Elevation */
+  --shadow-none: none;
+  --shadow-overlay-dark: 0 8px 24px rgb(2 6 23 / 0.45);
+  --shadow-overlay-light: 0 8px 24px rgb(15 23 42 / 0.14);
+
+  /* Motion (2/10 Subtle) */
+  --duration-instant: 0.01ms;
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+  --duration-drawer: 220ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* App Shell Layout Dimensions */
+  --layout-topbar-height: 48px;
+  --layout-banner-height: 40px;
+  --layout-kpi-strip-height: 64px;
+  --layout-nav-rail-collapsed: 64px;
+  --layout-nav-rail-expanded: 220px;
+  --layout-detail-drawer-width: 440px;
+  --layout-touch-target-min: 44px;
+
+  /* Z-Index Scale */
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-topbar: 30;
+  --z-drawer: 40;
+  --z-overlay: 50;
+  --z-modal: 60;
+}
+
+/* ==========================================================================
+   2. SEMANTIC TOKENS — COMMAND DARK (DEFAULT)
+   ========================================================================== */
+
+:root,
+[data-theme="command-dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --color-bg-frame: var(--fg-navy-950);
+  --color-bg-canvas: var(--fg-navy-900);
+  --color-bg-surface: var(--fg-navy-850);
+  --color-bg-elevated: var(--fg-navy-800);
+  --color-bg-hover: var(--fg-navy-750);
+  --color-bg-selected: var(--fg-navy-725);
+
+  /* Borders */
+  --color-border-subtle: var(--fg-navy-700);
+  --color-border-strong: var(--fg-navy-600);
+
+  /* Text */
+  --color-text-primary: var(--fg-slate-50);
+  --color-text-secondary: var(--fg-slate-300);
+  --color-text-muted: var(--fg-slate-450);
+
+  /* Brand & Interactive */
+  --color-action-primary: var(--fg-ice-600);
+  --color-action-primary-hover: var(--fg-ice-700);
+  --color-on-action-primary: var(--fg-white);
+  --color-accent-ice: var(--fg-ice-400);
+  --color-accent-ice-tint: var(--fg-ice-975);
+  --color-focus-ring: var(--fg-ice-400);
+
+  /* Restrained Severity Indicators */
+  --color-severity-critical: var(--fg-red-400);
+  --color-severity-critical-solid: var(--fg-red-700);
+  --color-severity-critical-solid-hover: var(--fg-red-800);
+  --color-severity-critical-bg: var(--fg-red-950);
+  --color-severity-critical-border: var(--fg-red-900);
+
+  --color-severity-high: var(--fg-orange-400);
+  --color-severity-high-solid: var(--fg-orange-700);
+  --color-severity-high-bg: var(--fg-orange-950);
+  --color-severity-high-border: var(--fg-orange-900);
+
+  --color-severity-advisory: var(--fg-ice-400);
+  --color-severity-advisory-solid: var(--fg-ice-600);
+  --color-severity-advisory-bg: var(--fg-ice-950);
+  --color-severity-advisory-border: var(--fg-ice-925);
+
+  --color-status-nominal: var(--fg-emerald-300);
+  --color-status-nominal-solid: var(--fg-emerald-600);
+  --color-status-nominal-bg: var(--fg-emerald-950);
+  --color-status-nominal-border: var(--fg-emerald-900);
+
+  --color-status-stale: var(--fg-slate-450);
+  --color-status-stale-solid: var(--fg-navy-600);
+  --color-status-stale-bg: var(--fg-navy-800);
+  --color-status-stale-border: var(--fg-navy-700);
+
+  /* Semantic Elevation & Spacing */
+  --shadow-panel: var(--shadow-none);
+  --shadow-overlay: var(--shadow-overlay-dark);
+  --spacing-gutter: var(--space-3);
+  --spacing-panel-pad: var(--space-4);
+  --spacing-drawer-pad: var(--space-5);
+}
+
+/* ==========================================================================
+   3. SEMANTIC TOKENS — DAYLIGHT FIELD THEME
+   ========================================================================== */
+
+[data-theme="daylight-field"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --color-bg-frame: var(--fg-slate-200);
+  --color-bg-canvas: var(--fg-slate-50);
+  --color-bg-surface: var(--fg-white);
+  --color-bg-elevated: var(--fg-slate-100);
+  --color-bg-hover: var(--fg-slate-250);
+  --color-bg-selected: var(--fg-slate-275);
+
+  /* Borders */
+  --color-border-subtle: var(--fg-slate-300);
+  --color-border-strong: var(--fg-slate-400);
+
+  /* Text */
+  --color-text-primary: var(--fg-slate-900);
+  --color-text-secondary: var(--fg-slate-700);
+  --color-text-muted: var(--fg-slate-600);
+
+  /* Brand & Interactive */
+  --color-action-primary: var(--fg-ice-800);
+  --color-action-primary-hover: var(--fg-ice-900);
+  --color-on-action-primary: var(--fg-white);
+  --color-accent-ice: var(--fg-ice-750);
+  --color-accent-ice-tint: var(--fg-ice-50);
+  --color-focus-ring: var(--fg-ice-750);
+
+  /* Restrained Severity Indicators */
+  --color-severity-critical: var(--fg-red-700);
+  --color-severity-critical-solid: var(--fg-red-700);
+  --color-severity-critical-solid-hover: var(--fg-red-800);
+  --color-severity-critical-bg: var(--fg-red-50);
+  --color-severity-critical-border: var(--fg-red-200);
+
+  --color-severity-high: var(--fg-orange-700);
+  --color-severity-high-solid: var(--fg-orange-700);
+  --color-severity-high-bg: var(--fg-orange-50);
+  --color-severity-high-border: var(--fg-orange-200);
+
+  --color-severity-advisory: var(--fg-ice-750);
+  --color-severity-advisory-solid: var(--fg-ice-800);
+  --color-severity-advisory-bg: var(--fg-ice-100);
+  --color-severity-advisory-border: var(--fg-ice-200);
+
+  --color-status-nominal: var(--fg-emerald-700);
+  --color-status-nominal-solid: var(--fg-emerald-600);
+  --color-status-nominal-bg: var(--fg-emerald-50);
+  --color-status-nominal-border: var(--fg-emerald-200);
+
+  --color-status-stale: var(--fg-slate-600);
+  --color-status-stale-solid: var(--fg-slate-500);
+  --color-status-stale-bg: var(--fg-slate-50);
+  --color-status-stale-border: var(--fg-slate-300);
+
+  /* Semantic Elevation */
+  --shadow-panel: var(--shadow-none);
+  --shadow-overlay: var(--shadow-overlay-light);
+}
+
+/* ==========================================================================
+   4. COMPONENT TOKENS
+   ========================================================================== */
+
+:root {
+  /* Command Top Bar */
+  --topbar-height: var(--layout-topbar-height);
+  --topbar-bg: var(--color-bg-frame);
+  --topbar-border: var(--color-border-subtle);
+  --topbar-fg: var(--color-text-primary);
+
+  /* Navigation Rail */
+  --nav-rail-width-collapsed: var(--layout-nav-rail-collapsed);
+  --nav-rail-width-expanded: var(--layout-nav-rail-expanded);
+  --nav-rail-bg: var(--color-bg-frame);
+  --nav-rail-border: var(--color-border-subtle);
+  --nav-rail-item-hover-bg: var(--color-bg-hover);
+  --nav-rail-item-active-bg: var(--color-bg-selected);
+  --nav-rail-item-active-rail: var(--color-accent-ice);
+
+  /* Operational Panel */
+  --panel-bg: var(--color-bg-surface);
+  --panel-header-bg: var(--color-bg-elevated);
+  --panel-border: var(--color-border-subtle);
+  --panel-radius: var(--radius-sm);
+  --panel-padding: var(--spacing-panel-pad);
+  --panel-shadow: var(--shadow-panel);
+
+  /* KPI Status Strip */
+  --kpi-strip-height: var(--layout-kpi-strip-height);
+  --kpi-strip-bg: var(--color-bg-surface);
+  --kpi-strip-border: var(--color-border-subtle);
+  --kpi-value-font: var(--font-mono);
+  --kpi-value-size: var(--font-size-2xl);
+
+  /* Buttons */
+  --button-radius: var(--radius-sm);
+  --button-height-sm: 32px;
+  --button-height-md: 36px;
+  --button-height-field: var(--layout-touch-target-min);
+  --button-primary-bg: var(--color-action-primary);
+  --button-primary-hover-bg: var(--color-action-primary-hover);
+  --button-primary-fg: var(--color-on-action-primary);
+  --button-secondary-bg: var(--color-bg-elevated);
+  --button-secondary-hover-bg: var(--color-bg-hover);
+  --button-secondary-fg: var(--color-text-primary);
+  --button-secondary-border: var(--color-border-strong);
+  --button-destructive-bg: var(--color-severity-critical-solid);
+  --button-destructive-hover-bg: var(--color-severity-critical-solid-hover);
+  --button-destructive-fg: var(--fg-white);
+
+  /* Inputs & Filters */
+  --input-height: 36px;
+  --input-height-sm: 32px;
+  --input-bg: var(--color-bg-frame);
+  --input-fg: var(--color-text-primary);
+  --input-placeholder: var(--color-text-muted);
+  --input-border: var(--color-border-strong);
+  --input-focus-border: var(--color-focus-ring);
+  --input-radius: var(--radius-sm);
+
+  /* Severity Badges */
+  --badge-height: 22px;
+  --badge-padding-x: var(--space-3);
+  --badge-radius: var(--radius-sm);
+  --badge-font-size: var(--font-size-2xs);
+  --badge-font-family: var(--font-mono);
+
+  /* Dense Data Table */
+  --table-header-height: 36px;
+  --table-header-bg: var(--color-bg-elevated);
+  --table-row-height-compact: 40px;
+  --table-row-height-default: 48px;
+  --table-row-bg: var(--color-bg-surface);
+  --table-row-hover-bg: var(--color-bg-hover);
+  --table-row-selected-bg: var(--color-bg-selected);
+  --table-border: var(--color-border-subtle);
+
+  /* Incident Queue Row */
+  --queue-row-min-height: 48px;
+  --queue-row-rail-width: 2px;
+  --queue-row-padding-x: var(--space-4);
+  --queue-row-padding-y: var(--space-3);
+
+  /* Alert / Warning Banner */
+  --banner-min-height: var(--layout-banner-height);
+  --banner-accent-width: 3px;
+  --banner-padding-x: var(--space-5);
+
+  /* Contextual Detail Drawer */
+  --drawer-width: var(--layout-detail-drawer-width);
+  --drawer-bg: var(--color-bg-surface);
+  --drawer-border: var(--color-border-strong);
+  --drawer-shadow: var(--shadow-overlay);
+  --drawer-padding: var(--spacing-drawer-pad);
+
+  /* Focus Ring */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+}
+
+/* ==========================================================================
+   5. OPERATIONAL BASE UTILITIES & ACCESSIBILITY GUARDRAILS
+   ========================================================================== */
+
+html {
+  font-family: var(--font-sans);
+  background-color: var(--color-bg-canvas);
+  color: var(--color-text-primary);
+  scroll-padding-top: var(--layout-topbar-height);
+}
+
+.fg-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.fg-focus-ring:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.fg-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: var(--duration-instant);
+    --duration-normal: var(--duration-instant);
+    --duration-drawer: var(--duration-instant);
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
