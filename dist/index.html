@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en" data-theme="command-dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FrostGuard AI — Toronto Winter Emergency Operations</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('frostguard-theme');
+          if (saved === 'daylight-field' || saved === 'command-dark') {
+            document.documentElement.setAttribute('data-theme', saved);
+          } else {
+            document.documentElement.setAttribute('data-theme', 'command-dark');
+          }
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'command-dark');
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-FU4PXTKV.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-Dd0BqrZT.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+/* Map FrostGuard AI tokens.css custom properties into Tailwind v4 theme utilities */
+@theme inline {
+  /* Fonts */
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  /* Surface & Border Colors */
+  --color-frame: var(--color-bg-frame);
+  --color-canvas: var(--color-bg-canvas);
+  --color-surface: var(--color-bg-surface);
+  --color-elevated: var(--color-bg-elevated);
+  --color-hover: var(--color-bg-hover);
+  --color-selected: var(--color-bg-selected);
+  --color-subtle: var(--color-border-subtle);
+  --color-strong: var(--color-border-strong);
+
+  /* Text Colors */
+  --color-ink-primary: var(--color-text-primary);
+  --color-ink-secondary: var(--color-text-secondary);
+  --color-ink-muted: var(--color-text-muted);
+
+  /* Interactive & Ice Accent */
+  --color-action: var(--color-action-primary);
+  --color-action-hover: var(--color-action-primary-hover);
+  --color-on-action: var(--color-on-action-primary);
+  --color-ice: var(--color-accent-ice);
+  --color-ice-tint: var(--color-accent-ice-tint);
+  --color-ring: var(--color-focus-ring);
+
+  /* Restrained Severity Colors */
+  --color-sev-critical: var(--color-severity-critical);
+  --color-sev-critical-solid: var(--color-severity-critical-solid);
+  --color-sev-critical-bg: var(--color-severity-critical-bg);
+  --color-sev-critical-border: var(--color-severity-critical-border);
+
+  --color-sev-high: var(--color-severity-high);
+  --color-sev-high-solid: var(--color-severity-high-solid);
+  --color-sev-high-bg: var(--color-severity-high-bg);
+  --color-sev-high-border: var(--color-severity-high-border);
+
+  --color-sev-advisory: var(--color-severity-advisory);
+  --color-sev-advisory-bg: var(--color-severity-advisory-bg);
+  --color-sev-advisory-border: var(--color-severity-advisory-border);
+
+  --color-status-nominal: var(--color-status-nominal);
+  --color-status-nominal-bg: var(--color-status-nominal-bg);
+  --color-status-nominal-border: var(--color-status-nominal-border);
+
+  --color-status-stale: var(--color-status-stale);
+  --color-status-stale-bg: var(--color-status-stale-bg);
+  --color-status-stale-border: var(--color-status-stale-border);
+
+  /* Radii */
+  --radius-xs: var(--radius-xs);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    border-color: var(--color-border-subtle);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-bg-canvas);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    font-size: var(--font-size-base);
+    line-height: var(--line-height-base);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+}
