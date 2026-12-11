@@ -34,6 +34,9 @@ export const INITIAL_INCIDENTS: WinterIncident[] = [
       'Bridge deck surface froze rapidly after lake-effect squall. Two westbound lanes restricted; salt spreader PLW-104 en route.',
     mapX: 392,
     mapY: 282,
+    corridorId: 'COR-GAR',
+    lat: 43.6384,
+    lng: -79.4035,
   },
   {
     id: 'TOR-26-0417',
@@ -51,6 +54,9 @@ export const INITIAL_INCIDENTS: WinterIncident[] = [
       'Heavy drifting snow reducing passing-lane traction on Don Mills grade. Secondary salt pass queued.',
     mapX: 468,
     mapY: 214,
+    corridorId: 'COR-DVP',
+    lat: 43.7235,
+    lng: -79.3358,
   },
   {
     id: 'TOR-26-0414',
@@ -68,6 +74,9 @@ export const INITIAL_INCIDENTS: WinterIncident[] = [
       'Visibility dropped below 250 m in blowing snow band. Variable message signs updated; expressway plow tandem active.',
     mapX: 425,
     mapY: 168,
+    corridorId: 'COR-401',
+    lat: 43.7575,
+    lng: -79.4105,
   },
   {
     id: 'TOR-26-0409',
@@ -85,6 +94,9 @@ export const INITIAL_INCIDENTS: WinterIncident[] = [
       'Freezing mist accumulation detected on overhead feeder span. Toronto Hydro crew assessing automated load transfer.',
     mapX: 224,
     mapY: 212,
+    corridorId: 'COR-427',
+    lat: 43.7205,
+    lng: -79.591,
   },
 ];
 

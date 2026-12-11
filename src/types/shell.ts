@@ -12,6 +12,14 @@ export type WorkspaceViewId =
   | 'resources'
   | 'reports';
 
+export type OperationsModuleId =
+  | 'command-overview'
+  | 'corridor-map'
+  | 'plow-salt-fleet'
+  | 'warming-centres'
+  | 'hydro-infra'
+  | 'incident-log';
+
 export interface NavRoute {
   id: WorkspaceViewId;
   label: string;
@@ -51,6 +59,9 @@ export interface WinterIncident {
   summary: string;
   mapX: number; // SVG 0..760 viewBox coordinate
   mapY: number; // SVG 0..440 viewBox coordinate
+  corridorId?: string;
+  lat?: number;
+  lng?: number;
 }
 
 export interface ForecastPoint {
