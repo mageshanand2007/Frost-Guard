@@ -1,28 +1,41 @@
 import { useState } from 'react';
 import {
   Broadcast,
+  Buildings,
   DownloadSimple,
+  Lightning,
   MagnifyingGlass,
   Truck,
 } from '@phosphor-icons/react';
+import { CorridorMonitoringWorkspace } from '@/components/corridor/CorridorMonitoringWorkspace';
 import { RiskForecastCard } from '@/components/dashboard/RiskForecastCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
+import {
+  CRITICAL_INFRASTRUCTURE,
+  WARMING_CENTRES,
+} from '@/data/corridorMonitoringData';
 import type {
   FleetUnit,
   ForecastPoint,
+  OperationsModuleId,
   RiskLevel,
   SensorNode,
+  ThemeMode,
   WinterIncident,
   WorkspaceViewId,
 } from '@/types/shell';
 
 interface OperationsSubViewsProps {
   view: Exclude<WorkspaceViewId, 'dashboard'>;
+  activeModule: OperationsModuleId;
+  theme: ThemeMode;
   incidents: WinterIncident[];
   forecast: ForecastPoint[];
   sensors: SensorNode[];
   fleet: FleetUnit[];
+  selectedIncidentId: string | null;
   lastPredictionLabel: string;
+  onSelectModule: (module: OperationsModuleId) => void;
   onSelectIncident: (inc: WinterIncident) => void;
   onRunPrediction: () => void;
   onOpenDeployModal: () => void;
@@ -31,11 +44,15 @@ interface OperationsSubViewsProps {
 
 export function OperationsSubViews({
   view,
+  activeModule,
+  theme,
   incidents,
   forecast,
   sensors,
   fleet,
+  selectedIncidentId,
   lastPredictionLabel,
+  onSelectModule,
   onSelectIncident,
   onRunPrediction,
   onOpenDeployModal,
@@ -45,66 +62,163 @@ export function OperationsSubViews({
   const [severityFilter, setSeverityFilter] = useState<RiskLevel | 'All'>('All');
 
   if (view === 'monitoring') {
+    const showHydro = activeModule === 'hydro-infra';
+
     return (
-      <section className="fg-glass-card rounded-[var(--radius-lg)] p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <Broadcast size={20} className="text-emerald-accent" aria-hidden="true" />
-            <div>
-              <h1 className="text-[18px] font-semibold text-ink-primary">
-                Toronto RWIS &amp; Infrastructure Monitoring
-              </h1>
-              <p className="text-[12px] text-ink-muted">
-                Live pavement temperature, surface grip index, and precipitation sensors
-              </p>
-            </div>
-          </div>
-          <StatusBadge variant="nominal" code="RWIS" label="1,248 / 1,258 Online" />
+      <div className="flex flex-col gap-3.5">
+        {/* Monitoring Sub-Tabs: Corridor Map | Hydro & Infra */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onSelectModule('corridor-map')}
+            aria-pressed={!showHydro}
+            className={`fg-focus-ring inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border px-3 text-[12px] font-medium transition-colors ${
+              !showHydro
+                ? 'border-emerald-border bg-emerald-tint text-emerald-accent'
+                : 'border-subtle bg-elevated text-ink-secondary hover:bg-hover hover:text-ink-primary'
+            }`}
+          >
+            <span>Corridor Map</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectModule('hydro-infra')}
+            aria-pressed={showHydro}
+            className={`fg-focus-ring inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border px-3 text-[12px] font-medium transition-colors ${
+              showHydro
+                ? 'border-emerald-border bg-emerald-tint text-emerald-accent'
+                : 'border-subtle bg-elevated text-ink-secondary hover:bg-hover hover:text-ink-primary'
+            }`}
+          >
+            <Lightning size={14} aria-hidden="true" />
+            <span>Hydro &amp; Infra</span>
+          </button>
         </div>
 
-        <div className="overflow-x-auto rounded-[var(--radius-md)] border border-subtle">
-          <table className="w-full text-left text-[13px]">
-            <thead className="border-b border-subtle bg-elevated font-mono text-[11px] text-ink-muted uppercase">
-              <tr>
-                <th className="px-4 py-2.5">Station ID</th>
-                <th className="px-4 py-2.5">Location</th>
-                <th className="px-4 py-2.5">Corridor</th>
-                <th className="px-4 py-2.5 text-right">Surface Temp</th>
-                <th className="px-4 py-2.5 text-right">Grip Index</th>
-                <th className="px-4 py-2.5 text-right">Precip</th>
-                <th className="px-4 py-2.5 text-center">State</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-subtle">
-              {sensors.map((s) => (
-                <tr key={s.id} className="transition-colors hover:bg-hover">
-                  <td className="px-4 py-3 font-mono text-[12px] text-emerald-accent">
-                    {s.id}
-                  </td>
-                  <td className="px-4 py-3 font-medium text-ink-primary">{s.station}</td>
-                  <td className="px-4 py-3 text-ink-secondary">{s.corridor}</td>
-                  <td className="fg-tabular px-4 py-3 text-right font-mono text-ink-primary">
-                    {s.surfaceTempC.toFixed(1)} °C
-                  </td>
-                  <td className="fg-tabular px-4 py-3 text-right font-mono text-ink-primary">
-                    {s.gripIndex.toFixed(2)}
-                  </td>
-                  <td className="fg-tabular px-4 py-3 text-right font-mono text-ink-secondary">
-                    {s.precipRateMmHr.toFixed(1)} mm/h
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <StatusBadge
-                      variant={s.status === 'Warning' ? 'high' : 'nominal'}
-                      code={s.status === 'Warning' ? 'ICE' : 'OK'}
-                      label={s.status}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+        {!showHydro ? (
+          <CorridorMonitoringWorkspace
+            theme={theme}
+            incidents={incidents}
+            fleet={fleet}
+            selectedIncidentId={selectedIncidentId}
+            onSelectIncident={onSelectIncident}
+          />
+        ) : (
+          <div className="flex flex-col gap-4">
+            {/* Hydro & Critical Infrastructure Panel */}
+            <section className="fg-glass-card rounded-[var(--radius-lg)] p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Lightning size={20} className="text-emerald-accent" aria-hidden="true" />
+                  <div>
+                    <h1 className="text-[18px] font-semibold text-ink-primary">
+                      Toronto Hydro &amp; Critical Infrastructure
+                    </h1>
+                    <p className="text-[12px] text-ink-muted">
+                      Substations, hospital EMS corridors, transit hubs, and salt depots (Sample telemetry)
+                    </p>
+                  </div>
+                </div>
+                <StatusBadge variant="advisory" code="SAMPLE" label="Telemetry feed" />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {CRITICAL_INFRASTRUCTURE.map((inf) => (
+                  <div
+                    key={inf.id}
+                    className="rounded-[var(--radius-md)] border border-subtle bg-elevated p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-semibold text-ice">
+                        {inf.kind.toUpperCase()}
+                      </span>
+                      <StatusBadge
+                        variant={
+                          inf.status === 'Icing Watch'
+                            ? 'critical'
+                            : inf.status === 'Elevated Load'
+                              ? 'high'
+                              : 'nominal'
+                        }
+                        code={inf.id.slice(0, 7)}
+                        label={inf.status}
+                      />
+                    </div>
+                    <div className="mt-2 text-[14px] font-semibold text-ink-primary">
+                      {inf.name}
+                    </div>
+                    <div className="mt-1 text-[12px] text-ink-secondary">{inf.detail}</div>
+                    <div className="mt-2 font-mono text-[11px] text-ink-muted">
+                      {inf.area} · {inf.lat.toFixed(4)}, {inf.lng.toFixed(4)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* RWIS Sensor Table */}
+            <section className="fg-glass-card rounded-[var(--radius-lg)] p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Broadcast size={20} className="text-emerald-accent" aria-hidden="true" />
+                  <div>
+                    <h2 className="text-[16px] font-semibold text-ink-primary">
+                      RWIS Road Weather Stations
+                    </h2>
+                    <p className="text-[12px] text-ink-muted">
+                      Pavement temperature, surface grip index, and precipitation rates
+                    </p>
+                  </div>
+                </div>
+                <StatusBadge variant="nominal" code="RWIS" label="1,248 / 1,258 Online" />
+              </div>
+
+              <div className="overflow-x-auto rounded-[var(--radius-md)] border border-subtle">
+                <table className="w-full text-left text-[13px]">
+                  <thead className="border-b border-subtle bg-elevated font-mono text-[11px] text-ink-muted uppercase">
+                    <tr>
+                      <th className="px-4 py-2.5">Station ID</th>
+                      <th className="px-4 py-2.5">Location</th>
+                      <th className="px-4 py-2.5">Corridor</th>
+                      <th className="px-4 py-2.5 text-right">Surface Temp</th>
+                      <th className="px-4 py-2.5 text-right">Grip Index</th>
+                      <th className="px-4 py-2.5 text-right">Precip</th>
+                      <th className="px-4 py-2.5 text-center">State</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-subtle">
+                    {sensors.map((s) => (
+                      <tr key={s.id} className="transition-colors hover:bg-hover">
+                        <td className="px-4 py-3 font-mono text-[12px] text-emerald-accent">
+                          {s.id}
+                        </td>
+                        <td className="px-4 py-3 font-medium text-ink-primary">{s.station}</td>
+                        <td className="px-4 py-3 text-ink-secondary">{s.corridor}</td>
+                        <td className="fg-tabular px-4 py-3 text-right font-mono text-ink-primary">
+                          {s.surfaceTempC.toFixed(1)} °C
+                        </td>
+                        <td className="fg-tabular px-4 py-3 text-right font-mono text-ink-primary">
+                          {s.gripIndex.toFixed(2)}
+                        </td>
+                        <td className="fg-tabular px-4 py-3 text-right font-mono text-ink-secondary">
+                          {s.precipRateMmHr.toFixed(1)} mm/h
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <StatusBadge
+                            variant={s.status === 'Warning' ? 'high' : 'nominal'}
+                            code={s.status === 'Warning' ? 'ICE' : 'OK'}
+                            label={s.status}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        )}
+      </div>
     );
   }
 
@@ -172,7 +286,7 @@ export function OperationsSubViews({
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-[18px] font-semibold text-ink-primary">
-              Toronto Winter Emergency Incidents
+              Toronto Winter Emergency Incident Log
             </h1>
             <p className="text-[12px] text-ink-muted">
               Click any incident row to inspect corridor telemetry and dispatch units
@@ -271,53 +385,148 @@ export function OperationsSubViews({
   }
 
   if (view === 'resources') {
+    const showWarming = activeModule === 'warming-centres';
+
     return (
-      <section className="fg-glass-card rounded-[var(--radius-lg)] p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <Truck size={20} className="text-emerald-accent" aria-hidden="true" />
-            <div>
-              <h1 className="text-[18px] font-semibold text-ink-primary">
-                Snowplow, Salt &amp; Hydro Fleet Resources
-              </h1>
-              <p className="text-[12px] text-ink-muted">
-                Active municipal deployment and depot readiness across Toronto corridors
-              </p>
-            </div>
-          </div>
+      <div className="flex flex-col gap-3.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={onOpenDeployModal}
-            className="fg-focus-ring h-9 rounded-[var(--radius-sm)] bg-action px-3.5 text-[12px] font-semibold text-on-action hover:bg-action-hover"
+            onClick={() => onSelectModule('plow-salt-fleet')}
+            aria-pressed={!showWarming}
+            className={`fg-focus-ring inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border px-3 text-[12px] font-medium transition-colors ${
+              !showWarming
+                ? 'border-emerald-border bg-emerald-tint text-emerald-accent'
+                : 'border-subtle bg-elevated text-ink-secondary hover:bg-hover hover:text-ink-primary'
+            }`}
           >
-            Deploy Fleet Unit
+            <Truck size={14} aria-hidden="true" />
+            <span>Plow &amp; Salt Fleet</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectModule('warming-centres')}
+            aria-pressed={showWarming}
+            className={`fg-focus-ring inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border px-3 text-[12px] font-medium transition-colors ${
+              showWarming
+                ? 'border-emerald-border bg-emerald-tint text-emerald-accent'
+                : 'border-subtle bg-elevated text-ink-secondary hover:bg-hover hover:text-ink-primary'
+            }`}
+          >
+            <Buildings size={14} aria-hidden="true" />
+            <span>Warming Centres</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {fleet.map((unit) => (
-            <div
-              key={unit.id}
-              className="rounded-[var(--radius-md)] border border-subtle bg-elevated p-4"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[13px] font-semibold text-ink-primary">
-                  {unit.callSign}
-                </span>
-                <StatusBadge
-                  variant={unit.status === 'Available' ? 'nominal' : 'advisory'}
-                  code={unit.status.toUpperCase()}
-                  label={`${unit.saltPct}%`}
-                />
+        {!showWarming ? (
+          <section className="fg-glass-card rounded-[var(--radius-lg)] p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <Truck size={20} className="text-emerald-accent" aria-hidden="true" />
+                <div>
+                  <h1 className="text-[18px] font-semibold text-ink-primary">
+                    Plow &amp; Salt Fleet Resources
+                  </h1>
+                  <p className="text-[12px] text-ink-muted">
+                    Active municipal deployment and depot readiness across Toronto corridors
+                  </p>
+                </div>
               </div>
-              <div className="mt-1.5 text-[12px] text-ink-secondary">{unit.type}</div>
-              <div className="mt-1 font-mono text-[11px] text-ink-muted">
-                {unit.corridor}
-              </div>
+              <button
+                type="button"
+                onClick={onOpenDeployModal}
+                className="fg-focus-ring h-9 rounded-[var(--radius-sm)] bg-action px-3.5 text-[12px] font-semibold text-on-action hover:bg-action-hover"
+              >
+                Deploy Fleet Unit
+              </button>
             </div>
-          ))}
-        </div>
-      </section>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {fleet.map((unit) => (
+                <div
+                  key={unit.id}
+                  className="rounded-[var(--radius-md)] border border-subtle bg-elevated p-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[13px] font-semibold text-ink-primary">
+                      {unit.callSign}
+                    </span>
+                    <StatusBadge
+                      variant={unit.status === 'Available' ? 'nominal' : 'advisory'}
+                      code={unit.status.toUpperCase()}
+                      label={`${unit.saltPct}%`}
+                    />
+                  </div>
+                  <div className="mt-1.5 text-[12px] text-ink-secondary">{unit.type}</div>
+                  <div className="mt-1 font-mono text-[11px] text-ink-muted">
+                    {unit.corridor}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : (
+          <section className="fg-glass-card rounded-[var(--radius-lg)] p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <Buildings size={20} className="text-emerald-accent" aria-hidden="true" />
+                <div>
+                  <h1 className="text-[18px] font-semibold text-ink-primary">
+                    City of Toronto Warming Centres
+                  </h1>
+                  <p className="text-[12px] text-ink-muted">
+                    Extreme cold response shelter occupancy and regional availability (Sample data)
+                  </p>
+                </div>
+              </div>
+              <StatusBadge variant="advisory" code="SAMPLE" label="Shelter feed" />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {WARMING_CENTRES.map((wc) => {
+                const pct = Math.round((wc.occupied / wc.capacity) * 100);
+                return (
+                  <div
+                    key={wc.id}
+                    className="rounded-[var(--radius-md)] border border-subtle bg-elevated p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[14px] font-semibold text-ink-primary">
+                        {wc.name}
+                      </span>
+                      <StatusBadge
+                        variant={wc.status === 'Near Capacity' ? 'high' : 'nominal'}
+                        code={`${pct}%`}
+                        label={wc.status}
+                      />
+                    </div>
+                    <div className="mt-1 text-[12px] text-ink-secondary">
+                      {wc.address} · {wc.area}
+                    </div>
+                    <div className="mt-3 flex items-center justify-between text-[12px]">
+                      <span className="font-mono text-ink-muted">
+                        Occupancy: {wc.occupied} / {wc.capacity} beds
+                      </span>
+                      <span className="font-mono text-emerald-accent">
+                        {wc.capacity - wc.occupied} open
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-frame">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${pct}%`,
+                          backgroundColor: pct >= 85 ? '#F97316' : '#22C55E',
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+      </div>
     );
   }
 

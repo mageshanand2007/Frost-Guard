@@ -27,14 +27,26 @@ import { useTheme } from '@/hooks/useTheme';
 import type {
   FleetUnit,
   ForecastPoint,
+  OperationsModuleId,
   WeatherSummary,
   WinterIncident,
   WorkspaceViewId,
 } from '@/types/shell';
 
+const MODULE_LINKS: { id: OperationsModuleId; label: string }[] = [
+  { id: 'command-overview', label: 'Command Overview' },
+  { id: 'corridor-map', label: 'Corridor Map' },
+  { id: 'plow-salt-fleet', label: 'Plow & Salt Fleet' },
+  { id: 'warming-centres', label: 'Warming Centres' },
+  { id: 'hydro-infra', label: 'Hydro & Infra' },
+  { id: 'incident-log', label: 'Incident Log' },
+];
+
 export function AppShell() {
   const { theme, toggleTheme } = useTheme();
   const [activeView, setActiveView] = useState<WorkspaceViewId>('dashboard');
+  const [activeModule, setActiveModule] =
+    useState<OperationsModuleId>('command-overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mobileNavTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -55,6 +67,26 @@ export function AppShell() {
 
   const selectedIncident =
     incidents.find((inc) => inc.id === selectedIncidentId) ?? null;
+
+  const navigateToView = useCallback((view: WorkspaceViewId) => {
+    setActiveView(view);
+    if (view === 'dashboard') setActiveModule('command-overview');
+    else if (view === 'monitoring') setActiveModule('corridor-map');
+    else if (view === 'resources') setActiveModule('plow-salt-fleet');
+    else if (view === 'incidents') setActiveModule('incident-log');
+  }, []);
+
+  const navigateToModule = useCallback((module: OperationsModuleId) => {
+    setActiveModule(module);
+    if (module === 'command-overview') setActiveView('dashboard');
+    else if (module === 'corridor-map' || module === 'hydro-infra') {
+      setActiveView('monitoring');
+    } else if (module === 'plow-salt-fleet' || module === 'warming-centres') {
+      setActiveView('resources');
+    } else if (module === 'incident-log') {
+      setActiveView('incidents');
+    }
+  }, []);
 
   const closeMobileNav = useCallback(() => {
     setMobileNavOpen(false);
@@ -86,12 +118,16 @@ export function AppShell() {
       ...draft,
       id: `TOR-26-0${nextNum}`,
       reportedAgo: 'Just now',
-      timestampEst: new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'America/Toronto',
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23',
-      }).format(new Date()) + ' EST',
+      timestampEst:
+        new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'America/Toronto',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }).format(new Date()) + ' EST',
+      corridorId: 'COR-LKS',
+      lat: 43.6365,
+      lng: -79.4035,
     };
     setIncidents((prev) => [newInc, ...prev]);
     setUnreadCount((c) => c + 1);
@@ -110,7 +146,8 @@ export function AppShell() {
           const nextRisk = Math.min(0.95, Number((pt.riskIndex + delta).toFixed(2)));
           return {
             ...pt,
-            riskIndex: pt.riskIndex >= 0.88 ? BASE_FORECAST_72H[idx].riskIndex : nextRisk,
+            riskIndex:
+              pt.riskIndex >= 0.88 ? BASE_FORECAST_72H[idx].riskIndex : nextRisk,
           };
         }),
       );
@@ -125,7 +162,11 @@ export function AppShell() {
     setFleet((prev) =>
       prev.map((u) =>
         u.id === unitId
-          ? { ...u, status: 'Deployed', corridor: targetInc?.corridor ?? u.corridor }
+          ? {
+              ...u,
+              status: 'Deployed',
+              corridor: targetInc?.corridor ?? u.corridor,
+            }
           : u,
       ),
     );
@@ -171,7 +212,7 @@ export function AppShell() {
       <TopBar
         routes={NAV_ROUTES}
         activeView={activeView}
-        onSelectView={setActiveView}
+        onSelectView={navigateToView}
         theme={theme}
         onToggleTheme={toggleTheme}
         onOpenMobileNav={() => setMobileNavOpen(true)}
@@ -185,7 +226,7 @@ export function AppShell() {
       <NavRail
         routes={NAV_ROUTES}
         activeView={activeView}
-        onSelectView={setActiveView}
+        onSelectView={navigateToView}
         mobileOpen={mobileNavOpen}
         onCloseMobile={closeMobileNav}
       />
@@ -227,17 +268,20 @@ export function AppShell() {
               corridorsMonitoredLabel="5,600 km"
               avgRiskIndex={avgRisk}
               overallRiskLevel={weather.riskLevel}
-              onNavigate={setActiveView}
+              onNavigate={navigateToView}
             />
 
             {/* Main Dashboard Asymmetric Grid matching Reference */}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
-              {/* Left: Large Interactive Risk Map */}
+              {/* Left: Interactive Toronto Corridor Risk Map */}
               <div className="lg:col-span-5">
                 <TorontoRiskMapCard
+                  theme={theme}
                   incidents={incidents}
+                  fleet={fleet}
                   selectedIncidentId={selectedIncidentId}
                   onSelectIncident={(inc) => setSelectedIncidentId(inc.id)}
+                  onOpenCorridorMonitor={() => navigateToModule('corridor-map')}
                 />
               </div>
 
@@ -251,7 +295,7 @@ export function AppShell() {
                   <RecentIncidentsCard
                     incidents={incidents}
                     onSelectIncident={(inc) => setSelectedIncidentId(inc.id)}
-                    onViewAll={() => setActiveView('incidents')}
+                    onViewAll={() => navigateToModule('incident-log')}
                   />
                 </div>
 
@@ -270,17 +314,53 @@ export function AppShell() {
         ) : (
           <OperationsSubViews
             view={activeView}
+            activeModule={activeModule}
+            theme={theme}
             incidents={incidents}
             forecast={forecast}
             sensors={INITIAL_SENSORS}
             fleet={fleet}
+            selectedIncidentId={selectedIncidentId}
             lastPredictionLabel={lastPredictionLabel}
+            onSelectModule={navigateToModule}
             onSelectIncident={(inc) => setSelectedIncidentId(inc.id)}
             onRunPrediction={handleRunPrediction}
             onOpenDeployModal={() => setDeployModalOpen(true)}
             onOpenAlertModal={() => setRaiseAlertOpen(true)}
           />
         )}
+
+        {/* Operations Modules Quick-Nav Bar */}
+        <nav
+          aria-label="Toronto emergency operations modules"
+          className="fg-glass-card mt-auto flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] px-3.5 py-2.5"
+        >
+          <span className="font-mono text-[11px] font-semibold tracking-[0.04em] text-ink-muted uppercase">
+            Operations Modules
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {MODULE_LINKS.map((mod) => {
+              const isCurrent =
+                (mod.id === 'command-overview' && activeView === 'dashboard') ||
+                (activeView !== 'dashboard' && activeModule === mod.id);
+              return (
+                <button
+                  key={mod.id}
+                  type="button"
+                  onClick={() => navigateToModule(mod.id)}
+                  aria-current={isCurrent ? 'page' : undefined}
+                  className={`fg-focus-ring rounded-[var(--radius-xs)] border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    isCurrent
+                      ? 'border-emerald-border bg-emerald-tint text-emerald-accent'
+                      : 'border-subtle bg-elevated text-ink-secondary hover:bg-hover hover:text-ink-primary'
+                  }`}
+                >
+                  {mod.label}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       </main>
 
       <IncidentDetailDrawer

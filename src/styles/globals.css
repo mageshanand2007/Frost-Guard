@@ -83,3 +83,55 @@
     cursor: pointer;
   }
 }
+
+/* Leaflet theme harmonization for Command Dark & Daylight Field */
+.fg-leaflet-map.leaflet-container {
+  background-color: #071D30;
+  font-family: var(--font-sans);
+}
+
+.fg-leaflet-map .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(192deg) brightness(0.78) contrast(1.12) saturate(0.55);
+}
+
+[data-theme="daylight-field"] .fg-leaflet-map.leaflet-container {
+  background-color: #DCE7F3;
+}
+
+[data-theme="daylight-field"] .fg-leaflet-map .leaflet-tile-pane {
+  filter: saturate(0.85) contrast(1.02) brightness(0.98);
+}
+
+.fg-leaflet-map .leaflet-control-attribution {
+  background: rgb(6 21 34 / 0.72) !important;
+  color: #8CA3B8 !important;
+  font-size: 10px !important;
+  border-top-left-radius: 6px;
+}
+
+.fg-leaflet-map .leaflet-control-attribution a {
+  color: #4ADE80 !important;
+}
+
+[data-theme="daylight-field"] .fg-leaflet-map .leaflet-control-attribution {
+  background: rgb(255 255 255 / 0.85) !important;
+  color: #475569 !important;
+}
+
+[data-theme="daylight-field"] .fg-leaflet-map .leaflet-control-attribution a {
+  color: #047857 !important;
+}
+
+.fg-leaflet-tooltip {
+  background: rgb(10 26 42 / 0.94) !important;
+  border: 1px solid rgb(148 163 184 / 0.25) !important;
+  color: #F4F8FC !important;
+  border-radius: 6px !important;
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+  box-shadow: 0 8px 20px rgb(2 8 16 / 0.45) !important;
+}
+
+.fg-leaflet-tooltip::before {
+  display: none !important;
+}
