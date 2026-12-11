@@ -3,11 +3,8 @@
  * Toronto Winter Emergency Response Platform
  *
  * Architecture: Three-Layer (Primitive -> Semantic -> Component)
- * Default Theme: Command Dark (:root, [data-theme="command-dark"])
+ * Default Theme: Command Dark (#061522 Navy + Emerald + Glass Cards)
  * Companion Theme: Daylight Field ([data-theme="daylight-field"])
- *
- * Do not hardcode hex values or ad-hoc spacing inside components.
- * Import this file once at the application root and reference var(--*).
  */
 
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
@@ -20,22 +17,22 @@
   /* Color Primitives */
   --fg-white: #FFFFFF;
 
-  --fg-navy-950: #060E1A;
-  --fg-navy-900: #0B1626;
-  --fg-navy-850: #102036;
-  --fg-navy-800: #162B47;
-  --fg-navy-750: #1C3454;
-  --fg-navy-725: #163759;
-  --fg-navy-700: #223D61;
-  --fg-navy-600: #32537D;
+  --fg-navy-950: #040E17;
+  --fg-navy-900: #061522;
+  --fg-navy-850: #0B1D2E;
+  --fg-navy-800: #11273C;
+  --fg-navy-750: #17334D;
+  --fg-navy-725: #12314A;
+  --fg-navy-700: #1D3A54;
+  --fg-navy-600: #2C4E6E;
 
   --fg-ice-50: #EFF8FF;
   --fg-ice-100: #F0F9FF;
   --fg-ice-200: #BAE6FD;
-  --fg-ice-400: #56C2F6;
+  --fg-ice-400: #38BDF8;
   --fg-ice-500: #0284C7;
-  --fg-ice-600: #0E5A9E;
-  --fg-ice-700: #0B467C;
+  --fg-ice-600: #1D4ED8;
+  --fg-ice-700: #1E40AF;
   --fg-ice-750: #0369A1;
   --fg-ice-800: #0B3B6E;
   --fg-ice-900: #082C54;
@@ -47,10 +44,10 @@
   --fg-slate-100: #F8FAFC;
   --fg-slate-200: #E2E8F0;
   --fg-slate-250: #E8F1FA;
-  --fg-slate-275: #DCEDFC;
+  --fg-slate-275: #DCFCE7;
   --fg-slate-300: #CBD5E1;
   --fg-slate-400: #94A3B8;
-  --fg-slate-450: #849BB5;
+  --fg-slate-450: #8DA5BC;
   --fg-slate-500: #64748B;
   --fg-slate-600: #475569;
   --fg-slate-700: #334155;
@@ -59,10 +56,18 @@
   --fg-red-50: #FEF2F2;
   --fg-red-200: #FECACA;
   --fg-red-400: #F87171;
+  --fg-red-500: #EF4444;
   --fg-red-700: #B91C1C;
   --fg-red-800: #991B1B;
   --fg-red-900: #7F1D1D;
-  --fg-red-950: #2A1215;
+  --fg-red-950: #2A1219;
+
+  --fg-amber-50: #FFFBEB;
+  --fg-amber-200: #FDE68A;
+  --fg-amber-400: #FBBF24;
+  --fg-amber-700: #B45309;
+  --fg-amber-900: #78350F;
+  --fg-amber-950: #2B210B;
 
   --fg-orange-50: #FFF7ED;
   --fg-orange-200: #FED7AA;
@@ -74,10 +79,12 @@
   --fg-emerald-50: #ECFDF5;
   --fg-emerald-200: #A7F3D0;
   --fg-emerald-300: #6EE7B7;
-  --fg-emerald-600: #059669;
+  --fg-emerald-400: #4ADE80;
+  --fg-emerald-500: #22C55E;
+  --fg-emerald-600: #10B981;
   --fg-emerald-700: #047857;
-  --fg-emerald-900: #145343;
-  --fg-emerald-950: #0B2620;
+  --fg-emerald-900: #14533C;
+  --fg-emerald-950: #0A2922;
 
   /* Typography Primitives */
   --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -91,10 +98,10 @@
   --font-size-xl: 1.25rem;    /* 20px */
   --font-size-2xl: 1.5rem;    /* 24px */
 
-  --line-height-2xs: 1rem;     /* 16px */
-  --line-height-sm: 1.125rem;  /* 18px */
-  --line-height-base: 1.25rem; /* 20px */
-  --line-height-xl: 1.75rem;   /* 28px */
+  --line-height-2xs: 1rem;
+  --line-height-sm: 1.125rem;
+  --line-height-base: 1.25rem;
+  --line-height-xl: 1.75rem;
 
   --font-weight-regular: 400;
   --font-weight-medium: 500;
@@ -107,7 +114,7 @@
   --letter-spacing-wide: 0.02em;
   --letter-spacing-wider: 0.04em;
 
-  /* Spacing Scale (4px rhythm, density 8/10) */
+  /* Spacing Scale */
   --space-0: 0px;
   --space-1: 2px;
   --space-2: 4px;
@@ -119,27 +126,30 @@
 
   /* Radii */
   --radius-none: 0px;
-  --radius-xs: 2px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
   --radius-full: 9999px;
 
   /* Elevation */
   --shadow-none: none;
-  --shadow-overlay-dark: 0 8px 24px rgb(2 6 23 / 0.45);
-  --shadow-overlay-light: 0 8px 24px rgb(15 23 42 / 0.14);
+  --shadow-card-dark: 0 12px 32px rgb(2 8 16 / 0.42);
+  --shadow-card-light: 0 8px 24px rgb(15 23 42 / 0.08);
+  --shadow-overlay-dark: 0 16px 40px rgb(2 8 16 / 0.6);
+  --shadow-overlay-light: 0 12px 32px rgb(15 23 42 / 0.14);
 
-  /* Motion (2/10 Subtle) */
+  /* Motion */
   --duration-instant: 0.01ms;
-  --duration-fast: 120ms;
-  --duration-normal: 180ms;
+  --duration-fast: 140ms;
+  --duration-normal: 200ms;
   --duration-drawer: 220ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   /* App Shell Layout Dimensions */
-  --layout-topbar-height: 48px;
+  --layout-topbar-height: 60px;
   --layout-banner-height: 40px;
-  --layout-kpi-strip-height: 64px;
+  --layout-kpi-strip-height: 76px;
   --layout-nav-rail-collapsed: 64px;
   --layout-nav-rail-expanded: 220px;
   --layout-detail-drawer-width: 440px;
@@ -165,49 +175,59 @@
   /* Surfaces */
   --color-bg-frame: var(--fg-navy-950);
   --color-bg-canvas: var(--fg-navy-900);
-  --color-bg-surface: var(--fg-navy-850);
-  --color-bg-elevated: var(--fg-navy-800);
-  --color-bg-hover: var(--fg-navy-750);
-  --color-bg-selected: var(--fg-navy-725);
+  --color-bg-surface: rgb(11 29 46 / 0.78);
+  --color-bg-surface-solid: var(--fg-navy-850);
+  --color-bg-elevated: rgb(17 39 60 / 0.82);
+  --color-bg-hover: rgb(25 53 79 / 0.85);
+  --color-bg-selected: rgb(34 197 94 / 0.14);
+
+  /* Glass Effects */
+  --glass-bg: rgb(11 28 45 / 0.74);
+  --glass-bg-strong: rgb(10 26 42 / 0.88);
+  --glass-border: rgb(148 163 184 / 0.15);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
 
   /* Borders */
-  --color-border-subtle: var(--fg-navy-700);
-  --color-border-strong: var(--fg-navy-600);
+  --color-border-subtle: rgb(148 163 184 / 0.14);
+  --color-border-strong: rgb(148 163 184 / 0.24);
 
   /* Text */
-  --color-text-primary: var(--fg-slate-50);
-  --color-text-secondary: var(--fg-slate-300);
-  --color-text-muted: var(--fg-slate-450);
+  --color-text-primary: #F4F8FC;
+  --color-text-secondary: #C6D5E3;
+  --color-text-muted: #8CA3B8;
 
-  /* Brand & Interactive */
-  --color-action-primary: var(--fg-ice-600);
-  --color-action-primary-hover: var(--fg-ice-700);
+  /* Brand & Interactive (Emerald + Ice Blue) */
+  --color-action-primary: #15803D;
+  --color-action-primary-hover: #166534;
   --color-on-action-primary: var(--fg-white);
+  --color-accent-emerald: var(--fg-emerald-400);
+  --color-accent-emerald-bg: rgb(34 197 94 / 0.14);
+  --color-accent-emerald-border: rgb(74 222 128 / 0.45);
   --color-accent-ice: var(--fg-ice-400);
-  --color-accent-ice-tint: var(--fg-ice-975);
-  --color-focus-ring: var(--fg-ice-400);
+  --color-accent-ice-tint: rgb(56 189 248 / 0.14);
+  --color-focus-ring: var(--fg-emerald-400);
 
-  /* Restrained Severity Indicators */
+  /* Severity Indicators */
   --color-severity-critical: var(--fg-red-400);
   --color-severity-critical-solid: var(--fg-red-700);
   --color-severity-critical-solid-hover: var(--fg-red-800);
-  --color-severity-critical-bg: var(--fg-red-950);
-  --color-severity-critical-border: var(--fg-red-900);
+  --color-severity-critical-bg: rgb(239 68 68 / 0.15);
+  --color-severity-critical-border: rgb(248 113 113 / 0.35);
 
-  --color-severity-high: var(--fg-orange-400);
+  --color-severity-high: var(--fg-amber-400);
   --color-severity-high-solid: var(--fg-orange-700);
-  --color-severity-high-bg: var(--fg-orange-950);
-  --color-severity-high-border: var(--fg-orange-900);
+  --color-severity-high-bg: rgb(245 158 11 / 0.16);
+  --color-severity-high-border: rgb(251 191 36 / 0.35);
 
   --color-severity-advisory: var(--fg-ice-400);
   --color-severity-advisory-solid: var(--fg-ice-600);
-  --color-severity-advisory-bg: var(--fg-ice-950);
-  --color-severity-advisory-border: var(--fg-ice-925);
+  --color-severity-advisory-bg: rgb(56 189 248 / 0.14);
+  --color-severity-advisory-border: rgb(56 189 248 / 0.35);
 
-  --color-status-nominal: var(--fg-emerald-300);
+  --color-status-nominal: var(--fg-emerald-400);
   --color-status-nominal-solid: var(--fg-emerald-600);
-  --color-status-nominal-bg: var(--fg-emerald-950);
-  --color-status-nominal-border: var(--fg-emerald-900);
+  --color-status-nominal-bg: rgb(34 197 94 / 0.15);
+  --color-status-nominal-border: rgb(74 222 128 / 0.35);
 
   --color-status-stale: var(--fg-slate-450);
   --color-status-stale-solid: var(--fg-navy-600);
@@ -215,7 +235,7 @@
   --color-status-stale-border: var(--fg-navy-700);
 
   /* Semantic Elevation & Spacing */
-  --shadow-panel: var(--shadow-none);
+  --shadow-panel: var(--shadow-card-dark);
   --shadow-overlay: var(--shadow-overlay-dark);
   --spacing-gutter: var(--space-3);
   --spacing-panel-pad: var(--space-4);
@@ -230,16 +250,23 @@
   color-scheme: light;
 
   /* Surfaces */
-  --color-bg-frame: var(--fg-slate-200);
-  --color-bg-canvas: var(--fg-slate-50);
-  --color-bg-surface: var(--fg-white);
-  --color-bg-elevated: var(--fg-slate-100);
-  --color-bg-hover: var(--fg-slate-250);
-  --color-bg-selected: var(--fg-slate-275);
+  --color-bg-frame: #E6EEF6;
+  --color-bg-canvas: #EEF4FA;
+  --color-bg-surface: rgb(255 255 255 / 0.88);
+  --color-bg-surface-solid: #FFFFFF;
+  --color-bg-elevated: rgb(248 250 252 / 0.92);
+  --color-bg-hover: #E6F0FA;
+  --color-bg-selected: rgb(16 185 129 / 0.12);
+
+  /* Glass Effects */
+  --glass-bg: rgb(255 255 255 / 0.84);
+  --glass-bg-strong: rgb(255 255 255 / 0.94);
+  --glass-border: rgb(15 23 42 / 0.11);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.8);
 
   /* Borders */
-  --color-border-subtle: var(--fg-slate-300);
-  --color-border-strong: var(--fg-slate-400);
+  --color-border-subtle: #CBD8E6;
+  --color-border-strong: #94A3B8;
 
   /* Text */
   --color-text-primary: var(--fg-slate-900);
@@ -247,24 +274,27 @@
   --color-text-muted: var(--fg-slate-600);
 
   /* Brand & Interactive */
-  --color-action-primary: var(--fg-ice-800);
-  --color-action-primary-hover: var(--fg-ice-900);
+  --color-action-primary: #047857;
+  --color-action-primary-hover: #065F46;
   --color-on-action-primary: var(--fg-white);
+  --color-accent-emerald: #047857;
+  --color-accent-emerald-bg: #ECFDF5;
+  --color-accent-emerald-border: #6EE7B7;
   --color-accent-ice: var(--fg-ice-750);
   --color-accent-ice-tint: var(--fg-ice-50);
-  --color-focus-ring: var(--fg-ice-750);
+  --color-focus-ring: #047857;
 
-  /* Restrained Severity Indicators */
+  /* Severity Indicators */
   --color-severity-critical: var(--fg-red-700);
   --color-severity-critical-solid: var(--fg-red-700);
   --color-severity-critical-solid-hover: var(--fg-red-800);
   --color-severity-critical-bg: var(--fg-red-50);
   --color-severity-critical-border: var(--fg-red-200);
 
-  --color-severity-high: var(--fg-orange-700);
+  --color-severity-high: var(--fg-amber-700);
   --color-severity-high-solid: var(--fg-orange-700);
-  --color-severity-high-bg: var(--fg-orange-50);
-  --color-severity-high-border: var(--fg-orange-200);
+  --color-severity-high-bg: var(--fg-amber-50);
+  --color-severity-high-border: var(--fg-amber-200);
 
   --color-severity-advisory: var(--fg-ice-750);
   --color-severity-advisory-solid: var(--fg-ice-800);
@@ -282,7 +312,7 @@
   --color-status-stale-border: var(--fg-slate-300);
 
   /* Semantic Elevation */
-  --shadow-panel: var(--shadow-none);
+  --shadow-panel: var(--shadow-card-light);
   --shadow-overlay: var(--shadow-overlay-light);
 }
 
@@ -291,37 +321,32 @@
    ========================================================================== */
 
 :root {
-  /* Command Top Bar */
   --topbar-height: var(--layout-topbar-height);
   --topbar-bg: var(--color-bg-frame);
   --topbar-border: var(--color-border-subtle);
   --topbar-fg: var(--color-text-primary);
 
-  /* Navigation Rail */
   --nav-rail-width-collapsed: var(--layout-nav-rail-collapsed);
   --nav-rail-width-expanded: var(--layout-nav-rail-expanded);
   --nav-rail-bg: var(--color-bg-frame);
   --nav-rail-border: var(--color-border-subtle);
   --nav-rail-item-hover-bg: var(--color-bg-hover);
   --nav-rail-item-active-bg: var(--color-bg-selected);
-  --nav-rail-item-active-rail: var(--color-accent-ice);
+  --nav-rail-item-active-rail: var(--color-accent-emerald);
 
-  /* Operational Panel */
-  --panel-bg: var(--color-bg-surface);
+  --panel-bg: var(--glass-bg);
   --panel-header-bg: var(--color-bg-elevated);
-  --panel-border: var(--color-border-subtle);
-  --panel-radius: var(--radius-sm);
+  --panel-border: var(--glass-border);
+  --panel-radius: var(--radius-lg);
   --panel-padding: var(--spacing-panel-pad);
   --panel-shadow: var(--shadow-panel);
 
-  /* KPI Status Strip */
   --kpi-strip-height: var(--layout-kpi-strip-height);
-  --kpi-strip-bg: var(--color-bg-surface);
-  --kpi-strip-border: var(--color-border-subtle);
-  --kpi-value-font: var(--font-mono);
+  --kpi-strip-bg: var(--glass-bg);
+  --kpi-strip-border: var(--glass-border);
+  --kpi-value-font: var(--font-sans);
   --kpi-value-size: var(--font-size-2xl);
 
-  /* Buttons */
   --button-radius: var(--radius-sm);
   --button-height-sm: 32px;
   --button-height-md: 36px;
@@ -337,52 +362,45 @@
   --button-destructive-hover-bg: var(--color-severity-critical-solid-hover);
   --button-destructive-fg: var(--fg-white);
 
-  /* Inputs & Filters */
   --input-height: 36px;
   --input-height-sm: 32px;
-  --input-bg: var(--color-bg-frame);
+  --input-bg: var(--color-bg-surface-solid);
   --input-fg: var(--color-text-primary);
   --input-placeholder: var(--color-text-muted);
   --input-border: var(--color-border-strong);
   --input-focus-border: var(--color-focus-ring);
   --input-radius: var(--radius-sm);
 
-  /* Severity Badges */
   --badge-height: 22px;
   --badge-padding-x: var(--space-3);
-  --badge-radius: var(--radius-sm);
+  --badge-radius: var(--radius-full);
   --badge-font-size: var(--font-size-2xs);
-  --badge-font-family: var(--font-mono);
+  --badge-font-family: var(--font-sans);
 
-  /* Dense Data Table */
   --table-header-height: 36px;
   --table-header-bg: var(--color-bg-elevated);
   --table-row-height-compact: 40px;
   --table-row-height-default: 48px;
-  --table-row-bg: var(--color-bg-surface);
+  --table-row-bg: transparent;
   --table-row-hover-bg: var(--color-bg-hover);
   --table-row-selected-bg: var(--color-bg-selected);
   --table-border: var(--color-border-subtle);
 
-  /* Incident Queue Row */
   --queue-row-min-height: 48px;
   --queue-row-rail-width: 2px;
   --queue-row-padding-x: var(--space-4);
   --queue-row-padding-y: var(--space-3);
 
-  /* Alert / Warning Banner */
   --banner-min-height: var(--layout-banner-height);
   --banner-accent-width: 3px;
   --banner-padding-x: var(--space-5);
 
-  /* Contextual Detail Drawer */
   --drawer-width: var(--layout-detail-drawer-width);
-  --drawer-bg: var(--color-bg-surface);
+  --drawer-bg: var(--glass-bg-strong);
   --drawer-border: var(--color-border-strong);
   --drawer-shadow: var(--shadow-overlay);
   --drawer-padding: var(--spacing-drawer-pad);
 
-  /* Focus Ring */
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
 }
@@ -398,8 +416,15 @@ html {
   scroll-padding-top: var(--layout-topbar-height);
 }
 
+.fg-glass-card {
+  background-color: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--shadow-panel);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
 .fg-tabular {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 

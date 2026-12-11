@@ -1,88 +1,259 @@
-import { List, ShieldCheck, SidebarSimple } from '@phosphor-icons/react';
-import { StatusBadge } from '@/components/ui/StatusBadge';
+import { useEffect, useRef, useState } from 'react';
+import type { ComponentType, RefObject } from 'react';
+import {
+  Bell,
+  Broadcast,
+  FileText,
+  House,
+  List,
+  MapPin,
+  Stack,
+  TrendUp,
+  Warning,
+} from '@phosphor-icons/react';
+import type { IconProps } from '@phosphor-icons/react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { useTorontoClock } from '@/hooks/useTorontoClock';
-import type { ThemeMode } from '@/types/shell';
+import type {
+  NavRoute,
+  ThemeMode,
+  WinterIncident,
+  WorkspaceViewId,
+} from '@/types/shell';
 
 interface TopBarProps {
+  routes: NavRoute[];
+  activeView: WorkspaceViewId;
+  onSelectView: (view: WorkspaceViewId) => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
-  navExpanded: boolean;
-  onToggleDesktopNav: () => void;
   onOpenMobileNav: () => void;
+  mobileNavTriggerRef?: RefObject<HTMLButtonElement | null>;
+  incidents: WinterIncident[];
+  unreadCount: number;
+  onClearUnread: () => void;
+  onSelectIncident: (incident: WinterIncident) => void;
 }
 
+const NAV_ICONS: Record<WorkspaceViewId, ComponentType<IconProps>> = {
+  dashboard: House,
+  monitoring: Broadcast,
+  prediction: TrendUp,
+  incidents: Warning,
+  resources: Stack,
+  reports: FileText,
+};
+
 export function TopBar({
+  routes,
+  activeView,
+  onSelectView,
   theme,
   onToggleTheme,
-  navExpanded,
-  onToggleDesktopNav,
   onOpenMobileNav,
+  mobileNavTriggerRef,
+  incidents,
+  unreadCount,
+  onClearUnread,
+  onSelectIncident,
 }: TopBarProps) {
-  const { time, zone, dateLabel } = useTorontoClock();
+  const { time, zone } = useTorontoClock();
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        notifContainerRef.current &&
+        !notifContainerRef.current.contains(event.target as Node)
+      ) {
+        setNotifOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setNotifOpen(false);
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [notifOpen]);
 
   return (
-    <header className="sticky top-0 z-[var(--z-topbar)] flex h-[var(--topbar-height)] w-full shrink-0 items-center justify-between border-b border-subtle bg-frame px-3 text-ink-primary">
-      {/* Left: Nav control + Brand identity */}
-      <div className="flex min-w-0 items-center gap-2.5">
-        <button
-          type="button"
-          onClick={onOpenMobileNav}
-          aria-label="Open navigation menu"
-          className="fg-focus-ring inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] border border-subtle bg-surface text-ink-secondary transition-colors duration-[var(--duration-fast)] hover:bg-hover hover:text-ink-primary lg:hidden"
-        >
-          <List size={18} weight="regular" aria-hidden="true" />
-        </button>
+    <header className="sticky top-0 z-[var(--z-topbar)] w-full border-b border-subtle bg-frame/90 backdrop-blur-md">
+      <div className="mx-auto flex h-[var(--topbar-height)] max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-5">
+        {/* Left: Mobile Trigger + FrostGuard Pine/Shield Brand */}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <button
+            ref={mobileNavTriggerRef}
+            type="button"
+            onClick={onOpenMobileNav}
+            aria-label="Open navigation menu"
+            className="fg-focus-ring inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-subtle bg-surface text-ink-secondary transition-colors duration-[var(--duration-fast)] hover:bg-hover hover:text-ink-primary lg:hidden"
+          >
+            <List size={18} weight="regular" aria-hidden="true" />
+          </button>
 
-        <button
-          type="button"
-          onClick={onToggleDesktopNav}
-          aria-label={navExpanded ? 'Collapse navigation rail' : 'Expand navigation rail'}
-          aria-expanded={navExpanded}
-          className="fg-focus-ring hidden h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] border border-subtle bg-surface text-ink-secondary transition-colors duration-[var(--duration-fast)] hover:bg-hover hover:text-ink-primary lg:inline-flex"
-        >
-          <SidebarSimple size={18} weight="regular" aria-hidden="true" />
-        </button>
-
-        <div className="flex items-center gap-2">
-          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-strong bg-surface text-ice">
-            <ShieldCheck size={17} weight="regular" aria-hidden="true" />
-          </span>
-          <div className="flex items-baseline gap-2 truncate">
-            <span className="text-[14px] font-semibold tracking-[-0.01em] text-ink-primary">
-              FrostGuard AI
+          <button
+            type="button"
+            onClick={() => onSelectView('dashboard')}
+            className="fg-focus-ring flex min-w-0 items-center gap-2.5 rounded-[var(--radius-sm)] py-1 text-left"
+          >
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-emerald-border bg-emerald-tint">
+              <svg
+                viewBox="0 0 24 24"
+                className="h-5 w-5"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M12 2.5L7.5 8.5H10L6.5 13.5H9.5L6 18.5H18L14.5 13.5H17.5L14 8.5H16.5L12 2.5Z"
+                  fill="var(--color-accent-emerald)"
+                />
+                <path
+                  d="M12 18.5V21.5"
+                  stroke="var(--color-accent-emerald)"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
             </span>
-            <span className="hidden border-l border-subtle pl-2 font-mono text-[11px] font-medium tracking-[0.03em] text-ink-muted uppercase sm:inline">
-              Toronto Emergency Ops
+            <div className="min-w-0">
+              <div className="truncate text-[15px] leading-5 font-bold tracking-[-0.015em] text-ink-primary">
+                FrostGuard AI
+              </div>
+              <div className="hidden truncate text-[11px] leading-3.5 text-ink-muted sm:block">
+                Winter Risk Intelligence
+              </div>
+            </div>
+          </button>
+        </div>
+
+        {/* Center: Pill Navigation */}
+        <nav
+          aria-label="Primary dashboard navigation"
+          className="hidden items-center gap-0.5 lg:flex xl:gap-1"
+        >
+          {routes.map((route) => {
+            const Icon = NAV_ICONS[route.id];
+            const isActive = route.id === activeView;
+
+            return (
+              <button
+                key={route.id}
+                type="button"
+                onClick={() => onSelectView(route.id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`fg-focus-ring inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-[12px] font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] xl:gap-2 xl:px-3.5 xl:text-[13px] ${
+                  isActive
+                    ? 'border border-emerald-border bg-emerald-tint text-ink-primary shadow-[0_0_16px_rgb(34_197_94_/_0.14)]'
+                    : 'border border-transparent text-ink-secondary hover:bg-hover hover:text-ink-primary'
+                }`}
+              >
+                <Icon
+                  size={15}
+                  weight="regular"
+                  aria-hidden="true"
+                  className={isActive ? 'text-emerald-accent' : 'text-ink-muted'}
+                />
+                <span>{route.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Right: Location Pill + Clock + Theme + Notifications + Avatar */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div
+            className="hidden items-center gap-2 rounded-full border border-subtle bg-elevated px-2.5 py-1.5 text-[12px] text-ink-secondary md:inline-flex xl:px-3"
+            aria-label="Operating region and Toronto local time"
+          >
+            <MapPin
+              size={14}
+              weight="regular"
+              aria-hidden="true"
+              className="text-ink-muted"
+            />
+            <span className="font-medium text-ink-primary">Toronto, ON</span>
+            <span className="hidden h-3 w-px bg-subtle xl:inline-block" aria-hidden="true" />
+            <span className="fg-tabular hidden font-mono text-[11px] text-ink-muted xl:inline">
+              {time} {zone}
             </span>
           </div>
-        </div>
-      </div>
 
-      {/* Right: Feed status slot + Toronto EST Clock + Theme switcher */}
-      <div className="flex items-center gap-2 sm:gap-3">
-        <div className="hidden md:flex">
-          <StatusBadge
-            variant="stale"
-            code="FEED"
-            label="Standby · No stream wired"
-          />
-        </div>
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
 
-        <div
-          className="hidden items-center gap-2 border-l border-subtle pl-3 font-mono text-[12px] text-ink-secondary sm:flex"
-          aria-label="Toronto local time"
-        >
-          <span className="text-[11px] text-ink-muted">{dateLabel}</span>
-          <span className="fg-tabular font-medium text-ink-primary">
-            {time}
-          </span>
-          <span className="rounded-[var(--radius-xs)] border border-subtle bg-surface px-1.5 py-0.5 text-[10px] font-medium text-ice">
-            {zone}
-          </span>
-        </div>
+          {/* Notification Bell */}
+          <div className="relative" ref={notifContainerRef}>
+            <button
+              type="button"
+              onClick={() => {
+                setNotifOpen((prev) => !prev);
+                if (!notifOpen && unreadCount > 0) onClearUnread();
+              }}
+              aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
+              aria-expanded={notifOpen}
+              className="fg-focus-ring relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-subtle bg-elevated text-ink-secondary transition-colors duration-[var(--duration-fast)] hover:bg-hover hover:text-ink-primary sm:h-9 sm:w-9"
+            >
+              <Bell size={17} weight="regular" aria-hidden="true" />
+              {unreadCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2 right-2 h-2 w-2 rounded-full bg-red-500 ring-2 ring-frame sm:top-1.5 sm:right-1.5"
+                />
+              )}
+            </button>
 
-        <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+            {notifOpen && (
+              <div
+                role="region"
+                aria-label="Recent alert notifications"
+                className="fg-glass-card absolute top-full right-0 z-[var(--z-overlay)] mt-2 w-80 rounded-[var(--radius-md)] p-3 shadow-[var(--shadow-overlay)]"
+              >
+                <div className="mb-2 flex items-center justify-between border-b border-subtle pb-2">
+                  <span className="text-[12px] font-semibold text-ink-primary">
+                    Toronto Ops Notifications
+                  </span>
+                  <span className="font-mono text-[11px] text-emerald-accent">
+                    LIVE FEED
+                  </span>
+                </div>
+                <ul className="flex flex-col gap-1.5">
+                  {incidents.slice(0, 3).map((inc) => (
+                    <li key={inc.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectIncident(inc);
+                          setNotifOpen(false);
+                        }}
+                        className="fg-focus-ring flex w-full flex-col rounded-[var(--radius-sm)] px-2 py-1.5 text-left transition-colors hover:bg-hover"
+                      >
+                        <span className="truncate text-[12px] font-medium text-ink-primary">
+                          {inc.title}
+                        </span>
+                        <span className="font-mono text-[11px] text-ink-muted">
+                          {inc.reportedAgo} · {inc.riskLevel}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+
+          <div
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-strong bg-elevated font-sans text-[12px] font-semibold text-ink-primary"
+            title="Operations Duty Officer (MA)"
+            aria-label="Operator initials MA"
+          >
+            MA
+          </div>
+        </div>
       </div>
     </header>
   );
