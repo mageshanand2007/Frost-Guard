@@ -2,34 +2,33 @@
 
 /* Map FrostGuard AI tokens.css custom properties into Tailwind v4 theme utilities */
 @theme inline {
-  /* Fonts */
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 
-  /* Surface & Border Colors */
   --color-frame: var(--color-bg-frame);
   --color-canvas: var(--color-bg-canvas);
   --color-surface: var(--color-bg-surface);
+  --color-surface-solid: var(--color-bg-surface-solid);
   --color-elevated: var(--color-bg-elevated);
   --color-hover: var(--color-bg-hover);
   --color-selected: var(--color-bg-selected);
   --color-subtle: var(--color-border-subtle);
   --color-strong: var(--color-border-strong);
 
-  /* Text Colors */
   --color-ink-primary: var(--color-text-primary);
   --color-ink-secondary: var(--color-text-secondary);
   --color-ink-muted: var(--color-text-muted);
 
-  /* Interactive & Ice Accent */
   --color-action: var(--color-action-primary);
   --color-action-hover: var(--color-action-primary-hover);
   --color-on-action: var(--color-on-action-primary);
+  --color-emerald-accent: var(--color-accent-emerald);
+  --color-emerald-tint: var(--color-accent-emerald-bg);
+  --color-emerald-border: var(--color-accent-emerald-border);
   --color-ice: var(--color-accent-ice);
   --color-ice-tint: var(--color-accent-ice-tint);
   --color-ring: var(--color-focus-ring);
 
-  /* Restrained Severity Colors */
   --color-sev-critical: var(--color-severity-critical);
   --color-sev-critical-solid: var(--color-severity-critical-solid);
   --color-sev-critical-bg: var(--color-severity-critical-bg);
@@ -52,10 +51,10 @@
   --color-status-stale-bg: var(--color-status-stale-bg);
   --color-status-stale-border: var(--color-status-stale-border);
 
-  /* Radii */
   --radius-xs: var(--radius-xs);
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
 }
 
 @layer base {

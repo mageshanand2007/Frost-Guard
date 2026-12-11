@@ -2,13 +2,15 @@ export type ThemeMode = 'command-dark' | 'daylight-field';
 
 export type SeverityVariant = 'critical' | 'high' | 'advisory' | 'nominal' | 'stale';
 
+export type RiskLevel = 'Low' | 'Moderate' | 'High' | 'Critical';
+
 export type WorkspaceViewId =
-  | 'overview'
-  | 'corridor-map'
-  | 'fleet-dispatch'
-  | 'warming-centres'
-  | 'hydro-grid'
-  | 'incident-log';
+  | 'dashboard'
+  | 'monitoring'
+  | 'prediction'
+  | 'incidents'
+  | 'resources'
+  | 'reports';
 
 export interface NavRoute {
   id: WorkspaceViewId;
@@ -22,4 +24,66 @@ export interface KpiSlot {
   label: string;
   unitHint: string;
   sourceName: string;
+}
+
+export interface WeatherSummary {
+  temperatureC: number;
+  locationLabel: string;
+  windKmh: number;
+  humidityPct: number;
+  snowfallCmHr: number;
+  riskLevel: RiskLevel;
+  conditionLabel: string;
+}
+
+export interface WinterIncident {
+  id: string;
+  title: string;
+  corridor: string;
+  ward: string;
+  category: 'Collision / Black Ice' | 'Plow Delay' | 'Visibility / Squall' | 'Hydro Icing' | 'Warming Surge';
+  riskLevel: RiskLevel;
+  reportedAgo: string;
+  timestampEst: string;
+  roadTempC: number;
+  assignedUnitId: string | null;
+  status: 'Active' | 'Dispatched' | 'Contained';
+  summary: string;
+  mapX: number; // SVG 0..760 viewBox coordinate
+  mapY: number; // SVG 0..440 viewBox coordinate
+}
+
+export interface ForecastPoint {
+  hourOffset: number;
+  label: string;
+  riskIndex: number; // 0.0 to 1.0
+  snowfallCm: number;
+  windChillC: number;
+}
+
+export interface SubsystemStatus {
+  id: string;
+  name: string;
+  status: 'Online' | 'Degraded';
+  detail: string;
+  latencyLabel: string;
+}
+
+export interface FleetUnit {
+  id: string;
+  callSign: string;
+  type: 'Expressway Plow' | 'Salt Spreader' | 'Hydro Bucket Crew' | 'EMS Cold Unit';
+  corridor: string;
+  status: 'Deployed' | 'Available' | 'Refilling';
+  saltPct: number;
+}
+
+export interface SensorNode {
+  id: string;
+  station: string;
+  corridor: string;
+  surfaceTempC: number;
+  gripIndex: number;
+  precipRateMmHr: number;
+  status: 'Online' | 'Warning';
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Funnel,
   Info,
@@ -16,17 +16,39 @@ interface WorkspaceShellProps {
 
 export function WorkspaceShell({ activeRoute }: WorkspaceShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerTriggerRef = useRef<HTMLButtonElement>(null);
+  const drawerCloseRef = useRef<HTMLButtonElement>(null);
+
+  const closeDrawer = useCallback(() => {
+    setDrawerOpen(false);
+    window.requestAnimationFrame(() => {
+      drawerTriggerRef.current?.focus();
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    drawerCloseRef.current?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeDrawer();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen, closeDrawer]);
 
   return (
     <div className="relative flex flex-1 flex-col gap-2 p-2 sm:p-3">
       {/* Workspace View Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border border-subtle bg-surface px-3 py-2 rounded-[var(--radius-sm)]">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-subtle bg-surface px-3 py-2">
+        <div className="min-w-0 flex-1 basis-56">
           <div className="flex items-center gap-2">
             <h1 className="truncate text-[18px] leading-6 font-semibold tracking-[-0.015em] text-ink-primary sm:text-[20px] sm:leading-7">
               {activeRoute.label}
             </h1>
-            <span className="rounded-[var(--radius-xs)] border border-subtle bg-elevated px-1.5 py-0.5 font-mono text-[11px] font-medium text-ice">
+            <span className="shrink-0 rounded-[var(--radius-xs)] border border-subtle bg-elevated px-1.5 py-0.5 font-mono text-[11px] font-medium text-ice">
               {activeRoute.shortCode}
             </span>
           </div>
@@ -35,17 +57,19 @@ export function WorkspaceShell({ activeRoute }: WorkspaceShellProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <StatusBadge
             variant="advisory"
             code="SHELL"
             label="Module pending"
           />
           <button
+            ref={drawerTriggerRef}
             type="button"
-            onClick={() => setDrawerOpen((open) => !open)}
+            onClick={() => (drawerOpen ? closeDrawer() : setDrawerOpen(true))}
             aria-expanded={drawerOpen}
-            className="fg-focus-ring inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-strong bg-elevated px-2.5 text-[12px] font-medium text-ink-primary transition-colors duration-[var(--duration-fast)] hover:bg-hover"
+            aria-controls="contextual-detail-drawer"
+            className="fg-focus-ring inline-flex h-11 items-center gap-1.5 rounded-[var(--radius-sm)] border border-strong bg-elevated px-2.5 text-[12px] font-medium text-ink-primary transition-colors duration-[var(--duration-fast)] hover:bg-hover sm:h-8"
           >
             <Info size={15} weight="regular" aria-hidden="true" className="text-ice" />
             <span>{drawerOpen ? 'Hide Detail Drawer' : 'Detail Drawer'}</span>
@@ -58,19 +82,19 @@ export function WorkspaceShell({ activeRoute }: WorkspaceShellProps) {
         {/* Primary Geospatial / Telemetry Frame (7–8 cols) */}
         <section
           aria-labelledby="primary-workspace-heading"
-          className="flex min-h-[300px] flex-col rounded-[var(--radius-sm)] border border-subtle bg-surface lg:col-span-7 xl:col-span-8"
+          className="flex min-h-[300px] min-w-0 flex-col rounded-[var(--radius-sm)] border border-subtle bg-surface lg:col-span-7 xl:col-span-8"
         >
           <header className="flex flex-wrap items-center justify-between gap-2 border-b border-subtle bg-elevated px-3 py-2">
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <MapTrifold
                 size={16}
                 weight="regular"
                 aria-hidden="true"
-                className="text-ice"
+                className="shrink-0 text-ice"
               />
               <h2
                 id="primary-workspace-heading"
-                className="text-[13px] leading-[18px] font-semibold tracking-[0.04em] text-ink-primary uppercase"
+                className="truncate text-[13px] leading-[18px] font-semibold tracking-[0.04em] text-ink-primary uppercase"
               >
                 Toronto Spatial &amp; Telemetry Canvas
               </h2>
@@ -80,8 +104,7 @@ export function WorkspaceShell({ activeRoute }: WorkspaceShellProps) {
               <button
                 type="button"
                 disabled
-                aria-disabled="true"
-                className="inline-flex h-7 items-center gap-1.5 rounded-[var(--radius-sm)] border border-subtle bg-surface px-2 text-[12px] font-medium text-ink-muted opacity-70 cursor-not-allowed"
+                className="inline-flex h-7 cursor-not-allowed items-center gap-1.5 rounded-[var(--radius-sm)] border border-subtle bg-surface px-2 text-[12px] font-medium text-ink-muted opacity-70"
               >
                 <SlidersHorizontal size={14} weight="regular" aria-hidden="true" />
                 <span>Layers</span>
@@ -92,8 +115,8 @@ export function WorkspaceShell({ activeRoute }: WorkspaceShellProps) {
             </div>
           </header>
 
-          <div className="flex flex-1 flex-col items-center justify-center bg-frame/40 p-6 text-center">
-            <div className="max-w-md rounded-[var(--radius-sm)] border border-subtle bg-surface p-5">
+          <div className="flex flex-1 flex-col items-center justify-center bg-frame/40 p-4 text-center sm:p-6">
+            <div className="w-full max-w-md rounded-[var(--radius-sm)] border border-subtle bg-surface p-5">
               <div className="mx-auto mb-3 flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] border border-strong bg-elevated text-ice">
                 <MapTrifold size={20} weight="regular" aria-hidden="true" />
               </div>
@@ -115,19 +138,19 @@ export function WorkspaceShell({ activeRoute }: WorkspaceShellProps) {
         {/* Secondary Dispatch Queue / Data Table Frame (4–5 cols) */}
         <section
           aria-labelledby="queue-workspace-heading"
-          className="flex min-h-[280px] flex-col rounded-[var(--radius-sm)] border border-subtle bg-surface lg:col-span-5 xl:col-span-4"
+          className="flex min-h-[280px] min-w-0 flex-col rounded-[var(--radius-sm)] border border-subtle bg-surface lg:col-span-5 xl:col-span-4"
         >
           <header className="flex items-center justify-between gap-2 border-b border-subtle bg-elevated px-3 py-2">
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 items-center gap-2">
               <ListBullets
                 size={16}
                 weight="regular"
                 aria-hidden="true"
-                className="text-ice"
+                className="shrink-0 text-ice"
               />
               <h2
                 id="queue-workspace-heading"
-                className="text-[13px] leading-[18px] font-semibold tracking-[0.04em] text-ink-primary uppercase"
+                className="truncate text-[13px] leading-[18px] font-semibold tracking-[0.04em] text-ink-primary uppercase"
               >
                 Dispatch Queue &amp; Log
               </h2>
@@ -136,8 +159,7 @@ export function WorkspaceShell({ activeRoute }: WorkspaceShellProps) {
             <button
               type="button"
               disabled
-              aria-disabled="true"
-              className="inline-flex h-7 items-center gap-1 rounded-[var(--radius-sm)] border border-subtle bg-surface px-2 text-[12px] font-medium text-ink-muted opacity-70 cursor-not-allowed"
+              className="inline-flex h-7 shrink-0 cursor-not-allowed items-center gap-1 rounded-[var(--radius-sm)] border border-subtle bg-surface px-2 text-[12px] font-medium text-ink-muted opacity-70"
             >
               <Funnel size={13} weight="regular" aria-hidden="true" />
               <span>Filter</span>
@@ -169,6 +191,8 @@ export function WorkspaceShell({ activeRoute }: WorkspaceShellProps) {
       {/* Contextual Detail Drawer Scaffold (440px) */}
       {drawerOpen && (
         <aside
+          id="contextual-detail-drawer"
+          role="region"
           aria-label="Contextual detail drawer"
           className="fixed top-[var(--topbar-height)] right-0 bottom-0 z-[var(--z-drawer)] flex w-full max-w-[var(--drawer-width)] flex-col border-l border-strong bg-surface shadow-[var(--shadow-overlay)]"
         >
@@ -182,10 +206,11 @@ export function WorkspaceShell({ activeRoute }: WorkspaceShellProps) {
               </h2>
             </div>
             <button
+              ref={drawerCloseRef}
               type="button"
-              onClick={() => setDrawerOpen(false)}
+              onClick={closeDrawer}
               aria-label="Close contextual detail drawer"
-              className="fg-focus-ring inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] border border-subtle bg-surface text-ink-secondary hover:bg-hover hover:text-ink-primary"
+              className="fg-focus-ring inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] border border-subtle bg-surface text-ink-secondary hover:bg-hover hover:text-ink-primary sm:h-9 sm:w-9"
             >
               <X size={16} weight="regular" aria-hidden="true" />
             </button>
