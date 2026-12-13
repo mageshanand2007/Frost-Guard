@@ -9,6 +9,7 @@ import {
 } from '@phosphor-icons/react';
 import { CorridorMonitoringWorkspace } from '@/components/corridor/CorridorMonitoringWorkspace';
 import { RiskForecastCard } from '@/components/dashboard/RiskForecastCard';
+import { FleetManagementWorkspace } from '@/components/fleet/FleetManagementWorkspace';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import {
   CRITICAL_INFRASTRUCTURE,
@@ -38,7 +39,6 @@ interface OperationsSubViewsProps {
   onSelectModule: (module: OperationsModuleId) => void;
   onSelectIncident: (inc: WinterIncident) => void;
   onRunPrediction: () => void;
-  onOpenDeployModal: () => void;
   onOpenAlertModal: () => void;
 }
 
@@ -55,7 +55,6 @@ export function OperationsSubViews({
   onSelectModule,
   onSelectIncident,
   onRunPrediction,
-  onOpenDeployModal,
   onOpenAlertModal,
 }: OperationsSubViewsProps) {
   const [query, setQuery] = useState('');
@@ -419,52 +418,7 @@ export function OperationsSubViews({
         </div>
 
         {!showWarming ? (
-          <section className="fg-glass-card rounded-[var(--radius-lg)] p-5">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <Truck size={20} className="text-emerald-accent" aria-hidden="true" />
-                <div>
-                  <h1 className="text-[18px] font-semibold text-ink-primary">
-                    Plow &amp; Salt Fleet Resources
-                  </h1>
-                  <p className="text-[12px] text-ink-muted">
-                    Active municipal deployment and depot readiness across Toronto corridors
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onOpenDeployModal}
-                className="fg-focus-ring h-9 rounded-[var(--radius-sm)] bg-action px-3.5 text-[12px] font-semibold text-on-action hover:bg-action-hover"
-              >
-                Deploy Fleet Unit
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {fleet.map((unit) => (
-                <div
-                  key={unit.id}
-                  className="rounded-[var(--radius-md)] border border-subtle bg-elevated p-4"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[13px] font-semibold text-ink-primary">
-                      {unit.callSign}
-                    </span>
-                    <StatusBadge
-                      variant={unit.status === 'Available' ? 'nominal' : 'advisory'}
-                      code={unit.status.toUpperCase()}
-                      label={`${unit.saltPct}%`}
-                    />
-                  </div>
-                  <div className="mt-1.5 text-[12px] text-ink-secondary">{unit.type}</div>
-                  <div className="mt-1 font-mono text-[11px] text-ink-muted">
-                    {unit.corridor}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+          <FleetManagementWorkspace theme={theme} />
         ) : (
           <section className="fg-glass-card rounded-[var(--radius-lg)] p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">

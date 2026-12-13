@@ -29,6 +29,8 @@ const COMPACT_LAYERS: MapLayerVisibility = {
   infrastructure: true,
   incidents: true,
   fleet: true,
+  vehicles: false,
+  routes: false,
 };
 
 export function TorontoRiskMapCard({

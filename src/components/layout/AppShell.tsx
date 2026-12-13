@@ -325,7 +325,6 @@ export function AppShell() {
             onSelectModule={navigateToModule}
             onSelectIncident={(inc) => setSelectedIncidentId(inc.id)}
             onRunPrediction={handleRunPrediction}
-            onOpenDeployModal={() => setDeployModalOpen(true)}
             onOpenAlertModal={() => setRaiseAlertOpen(true)}
           />
         )}
