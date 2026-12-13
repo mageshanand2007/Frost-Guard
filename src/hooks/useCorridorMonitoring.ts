@@ -32,6 +32,8 @@ const INITIAL_LAYERS: MapLayerVisibility = {
   infrastructure: true,
   incidents: true,
   fleet: true,
+  vehicles: false,
+  routes: false,
 };
 
 function toggleArrayItem<T>(list: T[], item: T): T[] {

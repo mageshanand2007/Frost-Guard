@@ -120,4 +120,6 @@ export interface MapLayerVisibility {
   infrastructure: boolean;
   incidents: boolean;
   fleet: boolean;
+  vehicles: boolean;
+  routes: boolean;
 }

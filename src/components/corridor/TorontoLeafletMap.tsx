@@ -3,6 +3,12 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Crosshair, Minus, Plus } from '@phosphor-icons/react';
 import { getRiskColorConfig } from '@/services/corridorProcessor';
+import {
+  escapeHtml,
+  FLEET_STATUS_VISUALS,
+  ROUTE_STATUS_VISUALS,
+} from '@/services/fleetPresentation';
+import { getRouteProgressPolyline } from '@/services/fleetSimulator';
 import type {
   CriticalInfrastructure,
   FleetPosition,
@@ -10,6 +16,7 @@ import type {
   WeatherRiskZone,
   WinterCorridor,
 } from '@/types/corridor';
+import type { FleetRoute, FleetVehicle } from '@/types/fleet';
 import type { FleetUnit, ThemeMode, WinterIncident } from '@/types/shell';
 
 interface TorontoLeafletMapProps {
@@ -27,6 +34,14 @@ interface TorontoLeafletMapProps {
   onSelectCorridor: (id: string) => void;
   onSelectZone: (id: string) => void;
   onSelectIncident: (incident: WinterIncident) => void;
+  /** Rich fleet vehicles rendered with their simulated GPS position. */
+  vehicles?: FleetVehicle[];
+  /** Winter operations routes drawn over the corridor map. */
+  routes?: FleetRoute[];
+  selectedVehicleId?: string | null;
+  selectedRouteId?: string | null;
+  onSelectVehicle?: (id: string) => void;
+  onSelectRoute?: (id: string) => void;
   heightClass?: string;
 }
 
@@ -62,6 +77,12 @@ export function TorontoLeafletMap({
   onSelectCorridor,
   onSelectZone,
   onSelectIncident,
+  vehicles = [],
+  routes = [],
+  selectedVehicleId = null,
+  selectedRouteId = null,
+  onSelectVehicle,
+  onSelectRoute,
   heightClass = 'h-[420px] sm:h-[480px]',
 }: TorontoLeafletMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -75,6 +96,8 @@ export function TorontoLeafletMap({
     infrastructure: L.LayerGroup;
     incidents: L.LayerGroup;
     fleet: L.LayerGroup;
+    routes: L.LayerGroup;
+    vehicles: L.LayerGroup;
   } | null>(null);
 
   const [zoomLevel, setZoomLevel] = useState(DEFAULT_ZOOM);
@@ -107,6 +130,8 @@ export function TorontoLeafletMap({
       infrastructure: L.layerGroup().addTo(map),
       incidents: L.layerGroup().addTo(map),
       fleet: L.layerGroup().addTo(map),
+      routes: L.layerGroup().addTo(map),
+      vehicles: L.layerGroup().addTo(map),
     };
 
     map.on('zoomend', () => {
@@ -318,6 +343,109 @@ export function TorontoLeafletMap({
         marker.addTo(groups.fleet);
       });
     }
+
+    // 7. Fleet Operations Routes (assigned, in-progress and completed)
+    if (layers.routes) {
+      routes.forEach((route) => {
+        if (route.waypoints.length < 2) return;
+        const visual = ROUTE_STATUS_VISUALS[route.status];
+        const isSelected = route.id === selectedRouteId;
+        const latlngs = route.waypoints.map(
+          (point) => [point.lat, point.lng] as [number, number],
+        );
+
+        const baseLine = L.polyline(latlngs, {
+          color: visual.hex,
+          weight: isSelected ? 5 : 3,
+          opacity: route.status === 'Completed' ? 0.35 : 0.62,
+          dashArray: route.status === 'Assigned' ? '7 6' : undefined,
+        });
+
+        baseLine.bindTooltip(
+          `<strong>${escapeHtml(route.code)}</strong> · ${escapeHtml(route.name)}<br/>${route.status} · ${route.completedKm.toFixed(1)} / ${route.totalKm.toFixed(1)} km${
+            route.assignedVehicleId
+              ? ` · ${escapeHtml(route.assignedVehicleId)}`
+              : ''
+          }`,
+          { className: 'fg-leaflet-tooltip', sticky: true },
+        );
+        baseLine.on('click', () => {
+          onSelectRoute?.(route.id);
+        });
+        baseLine.addTo(groups.routes);
+
+        if (route.completedKm > 0 && route.totalKm > 0) {
+          const progress = getRouteProgressPolyline(
+            route.waypoints,
+            route.completedKm / route.totalKm,
+          );
+          if (progress.length > 1) {
+            L.polyline(
+              progress.map(
+                (point) => [point.lat, point.lng] as [number, number],
+              ),
+              {
+                color: visual.hex,
+                weight: isSelected ? 6.5 : 4.5,
+                opacity: 0.95,
+                interactive: false,
+              },
+            ).addTo(groups.routes);
+          }
+        }
+      });
+    }
+
+    // 8. Simulated fleet vehicles (GPS-style AVL markers)
+    if (layers.vehicles) {
+      vehicles.forEach((vehicle) => {
+        const visual = FLEET_STATUS_VISUALS[vehicle.status];
+        const isSelected = vehicle.id === selectedVehicleId;
+        const route = routes.find(
+          (candidate) => candidate.id === vehicle.assignedRouteId,
+        );
+
+        const icon = L.divIcon({
+          className: '',
+          iconSize: [34, 34],
+          iconAnchor: [17, 17],
+          html: `<div style="position:relative;width:34px;height:34px;display:flex;align-items:center;justify-content:center;">
+            <span style="position:absolute;top:-5px;left:50%;width:0;height:0;transform:translateX(-50%) rotate(${vehicle.telemetry.headingDeg}deg);border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:7px solid ${visual.hex};opacity:0.9;"></span>
+            <div style="width:26px;height:26px;border-radius:8px;background:${visual.hex};border:2px solid #FFFFFF;box-shadow:${
+              isSelected
+                ? `0 0 0 3px rgba(255,255,255,0.72), 0 0 16px ${visual.hex}`
+                : '0 2px 8px rgba(0,0,0,0.5)'
+            };display:flex;align-items:center;justify-content:center;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M3 7h9v8H3V7Zm9 3h4l3 3v2h-7v-5Z" fill="#061522"/>
+                <circle cx="7" cy="17" r="1.6" fill="#061522"/>
+                <circle cx="16" cy="17" r="1.6" fill="#061522"/>
+              </svg>
+            </div>
+          </div>`,
+        });
+
+        const marker = L.marker(
+          [vehicle.telemetry.lat, vehicle.telemetry.lng],
+          {
+            icon,
+            zIndexOffset: isSelected ? 1000 : 0,
+          },
+        );
+
+        marker.bindTooltip(
+          `<strong>${escapeHtml(vehicle.callSign)}</strong> · ${escapeHtml(vehicle.type)}<br/>${vehicle.status} · ${Math.round(vehicle.telemetry.speedKmh)} km/h · SIMULATED GPS${
+            route ? `<br/>${escapeHtml(route.code)} · ${route.completedKm.toFixed(1)} / ${route.totalKm.toFixed(1)} km` : ''
+          }`,
+          { className: 'fg-leaflet-tooltip' },
+        );
+
+        marker.on('click', () => {
+          onSelectVehicle?.(vehicle.id);
+        });
+        marker.addTo(groups.vehicles);
+      });
+    }
   }, [
     corridors,
     zones,
@@ -329,9 +457,13 @@ export function TorontoLeafletMap({
     selectedCorridorId,
     selectedZoneId,
     selectedIncidentId,
+    selectedVehicleId,
+    selectedRouteId,
     onSelectCorridor,
     onSelectZone,
     onSelectIncident,
+    onSelectVehicle,
+    onSelectRoute,
   ]);
 
   // Smooth pan when a corridor is selected
@@ -343,6 +475,21 @@ export function TorontoLeafletMap({
       map.panTo(target.center, { animate: true });
     }
   }, [selectedCorridorId, corridors]);
+
+  // Pan to a selected fleet vehicle (only on selection, not on every GPS tick)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !selectedVehicleId) return;
+    const target = vehicles.find(
+      (vehicle) => vehicle.id === selectedVehicleId,
+    );
+    if (target) {
+      map.panTo([target.telemetry.lat, target.telemetry.lng], {
+        animate: true,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedVehicleId]);
 
   const handleZoomIn = () => mapRef.current?.zoomIn();
   const handleZoomOut = () => mapRef.current?.zoomOut();
