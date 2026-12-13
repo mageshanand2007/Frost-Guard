@@ -63,7 +63,7 @@ export function FleetAnalyticsPanel({
       value: `${summary.utilizationPct}%`,
       detail: `${summary.activeCount} active units`,
       Icon: TrendUp,
-      tone: '#4ADE80',
+      tone: '#0E9C70',
     },
     {
       id: 'health',
@@ -79,7 +79,7 @@ export function FleetAnalyticsPanel({
       value: `${summary.distanceTodayKm.toFixed(1)} km`,
       detail: 'Current shift',
       Icon: Path,
-      tone: '#38BDF8',
+      tone: '#168BEB',
     },
     {
       id: 'salt',
@@ -95,7 +95,7 @@ export function FleetAnalyticsPanel({
       value: `${summary.routeCompletionPct}%`,
       detail: `${summary.completedRoutes}/${summary.totalRoutes} routes closed`,
       Icon: ChartBar,
-      tone: '#4ADE80',
+      tone: '#0E9C70',
     },
     {
       id: 'cleared',
@@ -103,7 +103,7 @@ export function FleetAnalyticsPanel({
       value: `${summary.completedRouteKm.toFixed(0)} km`,
       detail: `of ${summary.totalRouteKm.toFixed(0)} km planned`,
       Icon: Gauge,
-      tone: '#38BDF8',
+      tone: '#168BEB',
     },
   ];
 

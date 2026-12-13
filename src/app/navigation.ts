@@ -5,7 +5,13 @@ export const NAV_ROUTES: NavRoute[] = [
     id: 'dashboard',
     label: 'Dashboard',
     shortCode: 'CMD',
-    description: 'Toronto winter risk intelligence, corridor map, and live dispatch overview',
+    description: 'Command Overview: Toronto winter risk intelligence and live dispatch summary',
+  },
+  {
+    id: 'live-map',
+    label: 'Live Map',
+    shortCode: 'MAP',
+    description: 'Interactive Toronto map with corridor risk, incident, and live fleet layers',
   },
   {
     id: 'monitoring',

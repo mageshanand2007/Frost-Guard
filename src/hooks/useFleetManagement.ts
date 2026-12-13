@@ -1,9 +1,6 @@
+import { useOperationalData } from '@/data/OperationalDataProvider';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  FLEET_DEPOT_OPTIONS,
-  INITIAL_FLEET_ROUTES,
-  INITIAL_FLEET_VEHICLES,
-} from '@/data/fleetData';
+import { FLEET_DEPOT_OPTIONS } from '@/data/fleetData';
 import {
   computeFleetSummary,
   filterFleetVehicles,
@@ -29,11 +26,6 @@ interface FleetState {
   vehicles: FleetVehicle[];
   routes: FleetRoute[];
 }
-
-const INITIAL_STATE: FleetState = {
-  vehicles: INITIAL_FLEET_VEHICLES,
-  routes: INITIAL_FLEET_ROUTES,
-};
 
 const INITIAL_FILTERS: FleetFilterState = {
   statuses: [],
@@ -69,7 +61,15 @@ function addDays(date: Date, days: number): Date {
  * live AVL socket only changes this hook.
  */
 export function useFleetManagement() {
-  const [state, setState] = useState<FleetState>(INITIAL_STATE);
+  const ops = useOperationalData();
+  const [state, setState] = useState<FleetState>({
+    vehicles: ops.vehicles,
+    routes: ops.routes,
+  });
+  // Keep local simulation state in step with the shared (Supabase-backed) fleet.
+  useEffect(() => {
+    setState({ vehicles: ops.vehicles, routes: ops.routes });
+  }, [ops.vehicles, ops.routes]);
   const [filters, setFilters] = useState<FleetFilterState>(INITIAL_FILTERS);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(
     'PLW-104',
@@ -257,6 +257,7 @@ export function useFleetManagement() {
       };
 
       setState((prev) => ({ ...prev, vehicles: [vehicle, ...prev.vehicles] }));
+      void ops.saveRecord('vehicles', vehicle);
       setSelectedVehicleId(id);
       setActionMessage(`${vehicle.callSign} registered at ${vehicle.depot}.`);
     },

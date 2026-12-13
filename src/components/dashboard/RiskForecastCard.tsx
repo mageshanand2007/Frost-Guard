@@ -60,7 +60,7 @@ export function RiskForecastCard({
           </span>
           <h2
             id="risk-forecast-heading"
-            className="text-[16px] font-semibold tracking-[-0.01em] text-ink-primary"
+            className="fg-heading text-[16px] font-bold tracking-[-0.01em]"
           >
             Risk Forecast{' '}
             <span className="text-[13px] font-normal text-ink-muted">
@@ -84,11 +84,11 @@ export function RiskForecastCard({
         >
           <defs>
             <linearGradient id="emeraldAreaFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#4ADE80" stopOpacity="0.34" />
-              <stop offset="100%" stopColor="#22C55E" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="#0E9C70" stopOpacity="0.34" />
+              <stop offset="100%" stopColor="#16A34A" stopOpacity="0.02" />
             </linearGradient>
             <filter id="emeraldGlow" x="-15%" y="-15%" width="130%" height="130%">
-              <feDropShadow dx="0" dy="0" stdDeviation="3" floodColor="#4ADE80" floodOpacity="0.55" />
+              <feDropShadow dx="0" dy="0" stdDeviation="3" floodColor="#0E9C70" floodOpacity="0.55" />
             </filter>
           </defs>
 
@@ -126,7 +126,7 @@ export function RiskForecastCard({
           <path
             d={linePath}
             fill="none"
-            stroke="#4ADE80"
+            stroke="#0E9C70"
             strokeWidth="2.8"
             strokeLinecap="round"
             filter="url(#emeraldGlow)"
@@ -144,8 +144,8 @@ export function RiskForecastCard({
                     cx={pt.x}
                     cy={pt.y}
                     r={isHighlighted ? 5 : 4}
-                    fill="#061522"
-                    stroke="#4ADE80"
+                    fill="#FFFFFF"
+                    stroke="#0E9C70"
                     strokeWidth="2.2"
                   />
                 )}
@@ -180,7 +180,7 @@ export function RiskForecastCard({
               width="46"
               height="22"
               rx="11"
-              fill="#4ADE80"
+              fill="#0E9C70"
             />
             <text
               x="0"
@@ -189,7 +189,7 @@ export function RiskForecastCard({
               fontSize="11.5"
               fontWeight="700"
               fontFamily="JetBrains Mono, monospace"
-              fill="#04120B"
+              fill="#FFFFFF"
             >
               {inspectedPoint.riskIndex.toFixed(2)}
             </text>

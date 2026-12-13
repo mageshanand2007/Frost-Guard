@@ -32,7 +32,7 @@ export function QuickActionsCard({
         />
         <h2
           id="quick-actions-heading"
-          className="text-[16px] font-semibold tracking-[-0.01em] text-ink-primary"
+          className="fg-heading text-[16px] font-bold tracking-[-0.01em]"
         >
           Quick Actions
         </h2>

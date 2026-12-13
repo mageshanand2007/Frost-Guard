@@ -3,11 +3,11 @@
  * Toronto Winter Emergency Response Platform
  *
  * Architecture: Three-Layer (Primitive -> Semantic -> Component)
- * Default Theme: Command Dark (#061522 Navy + Emerald + Glass Cards)
- * Companion Theme: Daylight Field ([data-theme="daylight-field"])
+ * Theme: Icy Light Blue & White (#EAF6FF canvas, #FFFFFF cards, #168BEB accent)
+ * Legacy theme attributes resolve to the same light palette.
  */
 
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 /* ==========================================================================
    1. PRIMITIVE TOKENS
@@ -87,7 +87,7 @@
   --fg-emerald-950: #0A2922;
 
   /* Typography Primitives */
-  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: "Plus Jakarta Sans", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --font-size-2xs: 0.6875rem; /* 11px */
@@ -129,7 +129,8 @@
   --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
   --radius-full: 9999px;
 
   /* Elevation */
@@ -147,7 +148,7 @@
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
 
   /* App Shell Layout Dimensions */
-  --layout-topbar-height: 60px;
+  --layout-topbar-height: 68px;
   --layout-banner-height: 40px;
   --layout-kpi-strip-height: 76px;
   --layout-nav-rail-collapsed: 64px;
@@ -165,155 +166,101 @@
 }
 
 /* ==========================================================================
-   2. SEMANTIC TOKENS — COMMAND DARK (DEFAULT)
+   2. SEMANTIC TOKENS — ICY LIGHT BLUE & WHITE (SINGLE THEME)
+   The light icy palette is applied to every theme selector, so the default
+   look and any stored theme value (command-dark / daylight-field) render the
+   same light interface. Components keep consuming the same semantic names.
    ========================================================================== */
 
 :root,
+[data-theme="daylight-field"],
 [data-theme="command-dark"] {
-  color-scheme: dark;
-
-  /* Surfaces */
-  --color-bg-frame: var(--fg-navy-950);
-  --color-bg-canvas: var(--fg-navy-900);
-  --color-bg-surface: rgb(11 29 46 / 0.78);
-  --color-bg-surface-solid: var(--fg-navy-850);
-  --color-bg-elevated: rgb(17 39 60 / 0.82);
-  --color-bg-hover: rgb(25 53 79 / 0.85);
-  --color-bg-selected: rgb(34 197 94 / 0.14);
-
-  /* Glass Effects */
-  --glass-bg: rgb(11 28 45 / 0.74);
-  --glass-bg-strong: rgb(10 26 42 / 0.88);
-  --glass-border: rgb(148 163 184 / 0.15);
-  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
-
-  /* Borders */
-  --color-border-subtle: rgb(148 163 184 / 0.14);
-  --color-border-strong: rgb(148 163 184 / 0.24);
-
-  /* Text */
-  --color-text-primary: #F4F8FC;
-  --color-text-secondary: #C6D5E3;
-  --color-text-muted: #8CA3B8;
-
-  /* Brand & Interactive (Emerald + Ice Blue) */
-  --color-action-primary: #15803D;
-  --color-action-primary-hover: #166534;
-  --color-on-action-primary: var(--fg-white);
-  --color-accent-emerald: var(--fg-emerald-400);
-  --color-accent-emerald-bg: rgb(34 197 94 / 0.14);
-  --color-accent-emerald-border: rgb(74 222 128 / 0.45);
-  --color-accent-ice: var(--fg-ice-400);
-  --color-accent-ice-tint: rgb(56 189 248 / 0.14);
-  --color-focus-ring: var(--fg-emerald-400);
-
-  /* Severity Indicators */
-  --color-severity-critical: var(--fg-red-400);
-  --color-severity-critical-solid: var(--fg-red-700);
-  --color-severity-critical-solid-hover: var(--fg-red-800);
-  --color-severity-critical-bg: rgb(239 68 68 / 0.15);
-  --color-severity-critical-border: rgb(248 113 113 / 0.35);
-
-  --color-severity-high: var(--fg-amber-400);
-  --color-severity-high-solid: var(--fg-orange-700);
-  --color-severity-high-bg: rgb(245 158 11 / 0.16);
-  --color-severity-high-border: rgb(251 191 36 / 0.35);
-
-  --color-severity-advisory: var(--fg-ice-400);
-  --color-severity-advisory-solid: var(--fg-ice-600);
-  --color-severity-advisory-bg: rgb(56 189 248 / 0.14);
-  --color-severity-advisory-border: rgb(56 189 248 / 0.35);
-
-  --color-status-nominal: var(--fg-emerald-400);
-  --color-status-nominal-solid: var(--fg-emerald-600);
-  --color-status-nominal-bg: rgb(34 197 94 / 0.15);
-  --color-status-nominal-border: rgb(74 222 128 / 0.35);
-
-  --color-status-stale: var(--fg-slate-450);
-  --color-status-stale-solid: var(--fg-navy-600);
-  --color-status-stale-bg: var(--fg-navy-800);
-  --color-status-stale-border: var(--fg-navy-700);
-
-  /* Semantic Elevation & Spacing */
-  --shadow-panel: var(--shadow-card-dark);
-  --shadow-overlay: var(--shadow-overlay-dark);
-  --spacing-gutter: var(--space-3);
-  --spacing-panel-pad: var(--space-4);
-  --spacing-drawer-pad: var(--space-5);
-}
-
-/* ==========================================================================
-   3. SEMANTIC TOKENS — DAYLIGHT FIELD THEME
-   ========================================================================== */
-
-[data-theme="daylight-field"] {
   color-scheme: light;
 
   /* Surfaces */
-  --color-bg-frame: #E6EEF6;
-  --color-bg-canvas: #EEF4FA;
-  --color-bg-surface: rgb(255 255 255 / 0.88);
+  --color-bg-frame: rgb(255 255 255 / 0.9);
+  --color-bg-canvas: #EAF6FF;
+  --color-bg-surface: #FFFFFF;
   --color-bg-surface-solid: #FFFFFF;
-  --color-bg-elevated: rgb(248 250 252 / 0.92);
-  --color-bg-hover: #E6F0FA;
-  --color-bg-selected: rgb(16 185 129 / 0.12);
+  --color-bg-elevated: #F5FAFE;
+  --color-bg-hover: #D6ECFF;
+  --color-bg-selected: rgb(22 139 235 / 0.12);
 
-  /* Glass Effects */
-  --glass-bg: rgb(255 255 255 / 0.84);
-  --glass-bg-strong: rgb(255 255 255 / 0.94);
-  --glass-border: rgb(15 23 42 / 0.11);
-  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.8);
+  /* Card surfaces: solid white with soft blue edges (no heavy glass) */
+  --glass-bg: #FFFFFF;
+  --glass-bg-strong: #FFFFFF;
+  --glass-border: #C8E2F5;
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.9);
 
   /* Borders */
-  --color-border-subtle: #CBD8E6;
-  --color-border-strong: #94A3B8;
+  --color-border-subtle: #C8E2F5;
+  --color-border-strong: #A6CDEA;
 
-  /* Text */
-  --color-text-primary: var(--fg-slate-900);
-  --color-text-secondary: var(--fg-slate-700);
-  --color-text-muted: var(--fg-slate-600);
+  /* Text — main #172B45, secondary #60758D (both pass AA on white and icy blue) */
+  --color-text-primary: #172B45;
+  --color-text-secondary: #60758D;
+  --color-text-muted: #60758D;
 
   /* Brand & Interactive */
-  --color-action-primary: #047857;
-  --color-action-primary-hover: #065F46;
-  --color-on-action-primary: var(--fg-white);
-  --color-accent-emerald: #047857;
-  --color-accent-emerald-bg: #ECFDF5;
-  --color-accent-emerald-border: #6EE7B7;
-  --color-accent-ice: var(--fg-ice-750);
-  --color-accent-ice-tint: var(--fg-ice-50);
-  --color-focus-ring: #047857;
+  --color-action-primary: #168BEB;
+  --color-action-primary-hover: #0F74CC;
+  --color-on-action-primary: #FFFFFF;
+  --color-accent-emerald: #168BEB;
+  --color-accent-emerald-bg: rgb(22 139 235 / 0.1);
+  --color-accent-emerald-border: #9FD0F5;
+  --color-accent-ice: #55B8F5;
+  --color-accent-ice-tint: #D6ECFF;
+  --color-focus-ring: #168BEB;
 
-  /* Severity Indicators */
-  --color-severity-critical: var(--fg-red-700);
-  --color-severity-critical-solid: var(--fg-red-700);
-  --color-severity-critical-solid-hover: var(--fg-red-800);
-  --color-severity-critical-bg: var(--fg-red-50);
-  --color-severity-critical-border: var(--fg-red-200);
+  /* Icy identity */
+  --color-text-heading: #172B45;
+  --fg-gradient-brand: linear-gradient(90deg, #168BEB 0%, #55B8F5 100%);
+  --fg-gradient-text: linear-gradient(90deg, #168BEB 0%, #3F9FE8 100%);
+  --fg-sky: linear-gradient(180deg, #EAF6FF 0%, #D6ECFF 58%, #EAF6FF 100%);
+  --fg-sky-glow: radial-gradient(ellipse 60% 45% at 82% 8%, rgb(85 184 245 / 0.22), transparent 70%);
+  --fg-streak: rgb(85 184 245 / 0.28);
+  --fg-skyline-far: #C4E2F8;
+  --fg-skyline-near: #A7D4F3;
+  --fg-skyline-window: rgb(255 255 255 / 0.9);
+  --fg-pine: #B3D9F2;
+  --fg-snow: #FFFFFF;
+  --fg-snow-shade: #D6ECFF;
+  --fg-lake: linear-gradient(180deg, #DDF0FD 0%, #C8E6FA 100%);
+  --fg-chip-bg: rgb(255 255 255 / 0.92);
 
-  --color-severity-high: var(--fg-amber-700);
-  --color-severity-high-solid: var(--fg-orange-700);
-  --color-severity-high-bg: var(--fg-amber-50);
-  --color-severity-high-border: var(--fg-amber-200);
+  /* Severity Indicators (tuned for legibility on white) */
+  --color-severity-critical: #C62F2F;
+  --color-severity-critical-solid: #C62F2F;
+  --color-severity-critical-solid-hover: #A32424;
+  --color-severity-critical-bg: #FDECEC;
+  --color-severity-critical-border: #F4B7B7;
 
-  --color-severity-advisory: var(--fg-ice-750);
-  --color-severity-advisory-solid: var(--fg-ice-800);
-  --color-severity-advisory-bg: var(--fg-ice-100);
-  --color-severity-advisory-border: var(--fg-ice-200);
+  --color-severity-high: #B45309;
+  --color-severity-high-solid: #C2410C;
+  --color-severity-high-bg: #FFF4E0;
+  --color-severity-high-border: #F9D79A;
 
-  --color-status-nominal: var(--fg-emerald-700);
-  --color-status-nominal-solid: var(--fg-emerald-600);
-  --color-status-nominal-bg: var(--fg-emerald-50);
-  --color-status-nominal-border: var(--fg-emerald-200);
+  --color-severity-advisory: #1276CC;
+  --color-severity-advisory-solid: #168BEB;
+  --color-severity-advisory-bg: #E3F2FD;
+  --color-severity-advisory-border: #A9D6F7;
 
-  --color-status-stale: var(--fg-slate-600);
-  --color-status-stale-solid: var(--fg-slate-500);
-  --color-status-stale-bg: var(--fg-slate-50);
-  --color-status-stale-border: var(--fg-slate-300);
+  --color-status-nominal: #0E7C57;
+  --color-status-nominal-solid: #0E9C70;
+  --color-status-nominal-bg: #E4F8F0;
+  --color-status-nominal-border: #A6E6CC;
 
-  /* Semantic Elevation */
-  --shadow-panel: var(--shadow-card-light);
-  --shadow-overlay: var(--shadow-overlay-light);
+  --color-status-stale: #60758D;
+  --color-status-stale-solid: #60758D;
+  --color-status-stale-bg: #EEF5FB;
+  --color-status-stale-border: #C8E2F5;
+
+  /* Semantic Elevation & Spacing — soft blue-tinted shadows */
+  --shadow-panel: 0 10px 28px rgb(22 139 235 / 0.1), 0 2px 6px rgb(22 139 235 / 0.05);
+  --shadow-overlay: 0 16px 40px rgb(23 43 69 / 0.16);
+  --spacing-gutter: var(--space-3);
+  --spacing-panel-pad: var(--space-4);
+  --spacing-drawer-pad: var(--space-5);
 }
 
 /* ==========================================================================
@@ -420,8 +367,6 @@ html {
   background-color: var(--glass-bg);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-highlight), var(--shadow-panel);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 
 .fg-tabular {

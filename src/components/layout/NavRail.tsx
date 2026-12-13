@@ -4,6 +4,7 @@ import {
   Broadcast,
   FileText,
   House,
+  MapTrifold,
   Stack,
   TrendUp,
   Warning,
@@ -22,6 +23,7 @@ interface NavRailProps {
 
 const ROUTE_ICONS: Record<WorkspaceViewId, ComponentType<IconProps>> = {
   dashboard: House,
+  'live-map': MapTrifold,
   monitoring: Broadcast,
   prediction: TrendUp,
   incidents: Warning,

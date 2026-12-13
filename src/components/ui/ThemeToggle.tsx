@@ -23,7 +23,7 @@ export function ThemeToggle({ theme, onToggle }: ThemeToggleProps) {
           ? 'Command Dark active — switch to Daylight Field'
           : 'Daylight Field active — switch to Command Dark'
       }
-      className="fg-focus-ring inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full border border-subtle bg-elevated px-3 text-[12px] font-medium text-ink-primary transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] hover:bg-hover sm:h-9 sm:min-w-0"
+      className="fg-focus-ring fg-btn-outline inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] sm:h-10 sm:min-w-0"
     >
       {isDark ? (
         <Moon size={15} weight="regular" aria-hidden="true" className="text-emerald-accent" />

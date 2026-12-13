@@ -43,7 +43,7 @@ export function MaintenancePanel({
       value: String(inBay.length),
       detail: 'Units currently unavailable',
       Icon: Wrench,
-      tone: '#EAB308',
+      tone: '#D97706',
     },
     {
       id: 'overdue',

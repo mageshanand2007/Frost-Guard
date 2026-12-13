@@ -79,7 +79,7 @@ export function CorridorDetailPanel({
               style={{
                 borderColor: cfg.hex,
                 color: cfg.hex,
-                backgroundColor: 'rgb(6 21 34 / 0.4)',
+                backgroundColor: 'rgb(255 255 255 / 0.9)',
               }}
             >
               <span
@@ -177,7 +177,7 @@ export function CorridorDetailPanel({
             style={{
               borderColor: cfg.hex,
               color: cfg.hex,
-              backgroundColor: 'rgb(6 21 34 / 0.45)',
+              backgroundColor: 'rgb(255 255 255 / 0.9)',
             }}
           >
             <span

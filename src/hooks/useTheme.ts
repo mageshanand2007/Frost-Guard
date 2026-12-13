@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ThemeMode } from '@/types/shell';
 
 const STORAGE_KEY = 'frostguard-theme';
-const DEFAULT_THEME: ThemeMode = 'command-dark';
+const DEFAULT_THEME: ThemeMode = 'daylight-field';
 
 function readInitialTheme(): ThemeMode {
   if (typeof document === 'undefined') return DEFAULT_THEME;

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentType, RefObject } from 'react';
 import {
+  ArrowRight,
   Bell,
   Broadcast,
+  GlobeHemisphereWest,
   FileText,
   House,
   List,
-  MapPin,
+  MapTrifold,
   Stack,
   TrendUp,
   Warning,
@@ -33,10 +35,12 @@ interface TopBarProps {
   unreadCount: number;
   onClearUnread: () => void;
   onSelectIncident: (incident: WinterIncident) => void;
+  onRaiseAlert: () => void;
 }
 
 const NAV_ICONS: Record<WorkspaceViewId, ComponentType<IconProps>> = {
   dashboard: House,
+  'live-map': MapTrifold,
   monitoring: Broadcast,
   prediction: TrendUp,
   incidents: Warning,
@@ -56,6 +60,7 @@ export function TopBar({
   unreadCount,
   onClearUnread,
   onSelectIncident,
+  onRaiseAlert,
 }: TopBarProps) {
   const { time, zone } = useTorontoClock();
   const [notifOpen, setNotifOpen] = useState(false);
@@ -83,10 +88,10 @@ export function TopBar({
   }, [notifOpen]);
 
   return (
-    <header className="sticky top-0 z-[var(--z-topbar)] w-full border-b border-subtle bg-frame/90 backdrop-blur-md">
-      <div className="mx-auto flex h-[var(--topbar-height)] max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-5">
+    <header className="sticky top-0 z-[var(--z-topbar)] w-full border-b border-subtle bg-frame backdrop-blur-xl">
+      <div className="mx-auto flex h-[var(--topbar-height)] max-w-[1440px] items-center justify-between gap-2 px-3 sm:px-6">
         {/* Left: Mobile Trigger + FrostGuard Pine/Shield Brand */}
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-2.5">
           <button
             ref={mobileNavTriggerRef}
             type="button"
@@ -100,29 +105,36 @@ export function TopBar({
           <button
             type="button"
             onClick={() => onSelectView('dashboard')}
-            className="fg-focus-ring flex min-w-0 items-center gap-2.5 rounded-[var(--radius-sm)] py-1 text-left"
+            className="fg-focus-ring flex shrink-0 items-center gap-2.5 rounded-[var(--radius-sm)] py-1 text-left"
           >
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-emerald-border bg-emerald-tint">
+            <span className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center">
+              <svg viewBox="0 0 40 40" className="absolute inset-0 h-full w-full" aria-hidden="true">
+                <defs>
+                  <linearGradient id="fg-logo-grad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stopColor="#55B8F5" />
+                    <stop offset="1" stopColor="#168BEB" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M20 2 L35.6 11 V29 L20 38 L4.4 29 V11 Z"
+                  fill="url(#fg-logo-grad)"
+                />
+              </svg>
               <svg
                 viewBox="0 0 24 24"
-                className="h-5 w-5"
+                className="relative h-5 w-5"
                 fill="none"
+                stroke="#fff"
+                strokeWidth="1.8"
+                strokeLinecap="round"
                 aria-hidden="true"
               >
-                <path
-                  d="M12 2.5L7.5 8.5H10L6.5 13.5H9.5L6 18.5H18L14.5 13.5H17.5L14 8.5H16.5L12 2.5Z"
-                  fill="var(--color-accent-emerald)"
-                />
-                <path
-                  d="M12 18.5V21.5"
-                  stroke="var(--color-accent-emerald)"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
+                <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />
+                <path d="M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5M4 10.4l3.4.9-.9 3.4M20 13.6l-3.4-.9.9-3.4" />
               </svg>
             </span>
             <div className="min-w-0">
-              <div className="truncate text-[15px] leading-5 font-bold tracking-[-0.015em] text-ink-primary">
+              <div className="fg-heading truncate text-[16px] leading-5 font-extrabold tracking-[-0.02em]">
                 FrostGuard AI
               </div>
               <div className="hidden truncate text-[11px] leading-3.5 text-ink-muted sm:block">
@@ -147,9 +159,9 @@ export function TopBar({
                 type="button"
                 onClick={() => onSelectView(route.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`fg-focus-ring inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-[12px] font-medium transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] xl:gap-2 xl:px-3.5 xl:text-[13px] ${
+                className={`fg-focus-ring inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold whitespace-nowrap transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] xl:px-3 xl:text-[13px] min-[1720px]:gap-2 ${
                   isActive
-                    ? 'border border-emerald-border bg-emerald-tint text-ink-primary shadow-[0_0_16px_rgb(34_197_94_/_0.14)]'
+                    ? 'border border-emerald-border bg-surface-solid text-emerald-accent shadow-[0_4px_14px_rgb(14_95_216_/_0.14)]'
                     : 'border border-transparent text-ink-secondary hover:bg-hover hover:text-ink-primary'
                 }`}
               >
@@ -157,7 +169,7 @@ export function TopBar({
                   size={15}
                   weight="regular"
                   aria-hidden="true"
-                  className={isActive ? 'text-emerald-accent' : 'text-ink-muted'}
+                  className={`hidden min-[1720px]:inline-block ${isActive ? 'text-emerald-accent' : 'text-ink-muted'}`}
                 />
                 <span>{route.label}</span>
               </button>
@@ -168,17 +180,17 @@ export function TopBar({
         {/* Right: Location Pill + Clock + Theme + Notifications + Avatar */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <div
-            className="hidden items-center gap-2 rounded-full border border-subtle bg-elevated px-2.5 py-1.5 text-[12px] text-ink-secondary md:inline-flex xl:px-3"
+            className="fg-chip hidden items-center gap-2 rounded-full px-2.5 py-1.5 text-[12px] text-ink-secondary md:inline-flex xl:px-3"
             aria-label="Operating region and Toronto local time"
           >
-            <MapPin
-              size={14}
+            <GlobeHemisphereWest
+              size={16}
               weight="regular"
               aria-hidden="true"
-              className="text-ink-muted"
+              className="text-emerald-accent"
             />
-            <span className="font-medium text-ink-primary">Toronto, ON</span>
-            <span className="hidden h-3 w-px bg-subtle xl:inline-block" aria-hidden="true" />
+            <span className="hidden font-medium text-ink-primary min-[1720px]:inline">Toronto, ON</span>
+            <span className="hidden h-3 w-px bg-subtle min-[1720px]:inline-block" aria-hidden="true" />
             <span className="fg-tabular hidden font-mono text-[11px] text-ink-muted xl:inline">
               {time} {zone}
             </span>
@@ -253,6 +265,17 @@ export function TopBar({
           >
             MA
           </div>
+
+          <span aria-hidden="true" className="hidden h-6 w-px bg-strong/60 sm:inline-block" />
+
+          <button
+            type="button"
+            onClick={onRaiseAlert}
+            className="fg-focus-ring fg-btn-primary hidden h-10 items-center gap-2 rounded-full px-4 text-[13px] font-semibold sm:inline-flex"
+          >
+            <span>Raise Alert</span>
+            <ArrowRight size={15} weight="bold" aria-hidden="true" />
+          </button>
         </div>
       </div>
     </header>

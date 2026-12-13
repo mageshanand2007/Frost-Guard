@@ -11,30 +11,23 @@ import { QuickActionsCard } from '@/components/dashboard/QuickActionsCard';
 import { RecentIncidentsCard } from '@/components/dashboard/RecentIncidentsCard';
 import { RiskForecastCard } from '@/components/dashboard/RiskForecastCard';
 import { SystemStatusCard } from '@/components/dashboard/SystemStatusCard';
-import { TorontoRiskMapCard } from '@/components/dashboard/TorontoRiskMapCard';
+import { FrostBackdrop } from '@/components/layout/FrostBackdrop';
 import { NavRail } from '@/components/layout/NavRail';
 import { TopBar } from '@/components/layout/TopBar';
-import {
-  BASE_FORECAST_72H,
-  INITIAL_FLEET,
-  INITIAL_INCIDENTS,
-  INITIAL_SENSORS,
-  INITIAL_SUBSYSTEMS,
-  INITIAL_WEATHER,
-} from '@/data/torontoOperations';
+import { LiveMapPage } from '@/features/live-map/LiveMapPage';
+import { useOperationalData } from '@/data/OperationalDataProvider';
+import { BASE_FORECAST_72H } from '@/data/torontoOperations';
 import { OperationsSubViews } from '@/features/workspace/OperationsSubViews';
 import { useTheme } from '@/hooks/useTheme';
 import type {
-  FleetUnit,
-  ForecastPoint,
   OperationsModuleId,
-  WeatherSummary,
   WinterIncident,
   WorkspaceViewId,
 } from '@/types/shell';
 
 const MODULE_LINKS: { id: OperationsModuleId; label: string }[] = [
   { id: 'command-overview', label: 'Command Overview' },
+  { id: 'live-map', label: 'Live Map' },
   { id: 'corridor-map', label: 'Corridor Map' },
   { id: 'plow-salt-fleet', label: 'Plow & Salt Fleet' },
   { id: 'warming-centres', label: 'Warming Centres' },
@@ -51,10 +44,10 @@ export function AppShell() {
   const mobileNavTriggerRef = useRef<HTMLButtonElement>(null);
 
   // Operational state (initialized with realistic Toronto winter telemetry)
-  const [weather, setWeather] = useState<WeatherSummary>(INITIAL_WEATHER);
-  const [incidents, setIncidents] = useState<WinterIncident[]>(INITIAL_INCIDENTS);
-  const [fleet, setFleet] = useState<FleetUnit[]>(INITIAL_FLEET);
-  const [forecast, setForecast] = useState<ForecastPoint[]>(BASE_FORECAST_72H);
+  // Shared operational data: Supabase-backed with seed fallback (see OperationalDataProvider)
+  const ops = useOperationalData();
+  const { weather, incidents, forecast, subsystems, sensors } = ops;
+  const fleet = ops.fleetUnits;
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(2);
 
@@ -71,6 +64,7 @@ export function AppShell() {
   const navigateToView = useCallback((view: WorkspaceViewId) => {
     setActiveView(view);
     if (view === 'dashboard') setActiveModule('command-overview');
+    else if (view === 'live-map') setActiveModule('live-map');
     else if (view === 'monitoring') setActiveModule('corridor-map');
     else if (view === 'resources') setActiveModule('plow-salt-fleet');
     else if (view === 'incidents') setActiveModule('incident-log');
@@ -79,6 +73,7 @@ export function AppShell() {
   const navigateToModule = useCallback((module: OperationsModuleId) => {
     setActiveModule(module);
     if (module === 'command-overview') setActiveView('dashboard');
+    else if (module === 'live-map') setActiveView('live-map');
     else if (module === 'corridor-map' || module === 'hydro-infra') {
       setActiveView('monitoring');
     } else if (module === 'plow-salt-fleet' || module === 'warming-centres') {
@@ -110,6 +105,10 @@ export function AppShell() {
     return () => window.clearTimeout(id);
   }, [statusNotice]);
 
+  useEffect(() => {
+    if (ops.error) setStatusNotice(ops.error);
+  }, [ops.error]);
+
   const handleCreateIncident = (
     draft: Omit<WinterIncident, 'id' | 'reportedAgo' | 'timestampEst'>,
   ) => {
@@ -129,10 +128,19 @@ export function AppShell() {
       lat: 43.6365,
       lng: -79.4035,
     };
-    setIncidents((prev) => [newInc, ...prev]);
+    void ops.saveRecord('incidents', newInc);
+    void ops.saveRecord('alerts', {
+      id: `ALR-${newInc.id}`,
+      createdAt: new Date().toISOString(),
+      title: newInc.title,
+      corridor: newInc.corridor,
+      riskLevel: newInc.riskLevel,
+      channel: 'Internal',
+      incidentId: newInc.id,
+    });
     setUnreadCount((c) => c + 1);
     if (draft.riskLevel === 'Critical' || draft.riskLevel === 'High') {
-      setWeather((w) => ({ ...w, riskLevel: draft.riskLevel }));
+      void ops.saveWeather({ ...weather, riskLevel: draft.riskLevel });
     }
     setStatusNotice(`Alert ${newInc.id} logged for ${newInc.corridor}.`);
   };
@@ -140,17 +148,16 @@ export function AppShell() {
   const handleRunPrediction = () => {
     setPredictionRunning(true);
     window.setTimeout(() => {
-      setForecast((prev) =>
-        prev.map((pt, idx) => {
-          const delta = idx >= 4 ? 0.03 : 0.02;
-          const nextRisk = Math.min(0.95, Number((pt.riskIndex + delta).toFixed(2)));
-          return {
-            ...pt,
-            riskIndex:
-              pt.riskIndex >= 0.88 ? BASE_FORECAST_72H[idx].riskIndex : nextRisk,
-          };
-        }),
-      );
+      const nextForecast = forecast.map((pt, idx) => {
+        const delta = idx >= 4 ? 0.03 : 0.02;
+        const nextRisk = Math.min(0.95, Number((pt.riskIndex + delta).toFixed(2)));
+        return {
+          ...pt,
+          riskIndex:
+            pt.riskIndex >= 0.88 ? BASE_FORECAST_72H[idx].riskIndex : nextRisk,
+        };
+      });
+      void ops.saveForecast(nextForecast);
       setPredictionRunning(false);
       setLastPredictionLabel('Updated just now');
       setStatusNotice('72-hour Toronto winter risk model recalculated.');
@@ -159,24 +166,21 @@ export function AppShell() {
 
   const handleDeployUnit = (unitId: string, incidentId: string) => {
     const targetInc = incidents.find((i) => i.id === incidentId);
-    setFleet((prev) =>
-      prev.map((u) =>
-        u.id === unitId
-          ? {
-              ...u,
-              status: 'Deployed',
-              corridor: targetInc?.corridor ?? u.corridor,
-            }
-          : u,
-      ),
-    );
-    setIncidents((prev) =>
-      prev.map((inc) =>
-        inc.id === incidentId
-          ? { ...inc, assignedUnitId: unitId, status: 'Dispatched' }
-          : inc,
-      ),
-    );
+    const unit = fleet.find((u) => u.id === unitId);
+    if (unit) {
+      void ops.saveRecord('fleetUnits', {
+        ...unit,
+        status: 'Deployed',
+        corridor: targetInc?.corridor ?? unit.corridor,
+      });
+    }
+    if (targetInc) {
+      void ops.saveRecord('incidents', {
+        ...targetInc,
+        assignedUnitId: unitId,
+        status: 'Dispatched',
+      });
+    }
     setStatusNotice(`${unitId} dispatched to ${incidentId}.`);
   };
 
@@ -184,9 +188,8 @@ export function AppShell() {
     id: string,
     status: WinterIncident['status'],
   ) => {
-    setIncidents((prev) =>
-      prev.map((inc) => (inc.id === id ? { ...inc, status } : inc)),
-    );
+    const inc = incidents.find((i) => i.id === id);
+    if (inc) void ops.saveRecord('incidents', { ...inc, status });
     setStatusNotice(`${id} status updated to ${status}.`);
   };
 
@@ -200,8 +203,18 @@ export function AppShell() {
     0.13
   ).toFixed(2);
 
+  const openIncidentsCount = incidents.filter((i) => i.status !== 'Contained').length;
+  const severeIncidentsCount = incidents.filter(
+    (i) =>
+      i.status !== 'Contained' &&
+      (i.riskLevel === 'High' || i.riskLevel === 'Critical'),
+  ).length;
+  const deployedUnitsCount = fleet.filter((u) => u.status === 'Deployed').length;
+
   return (
-    <div className="flex min-h-screen flex-col bg-canvas text-ink-primary">
+    <div className="relative flex min-h-screen flex-col bg-canvas text-ink-primary">
+      <FrostBackdrop />
+
       <a
         href="#main-workspace"
         className="fg-sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[var(--z-modal)] focus:rounded-[var(--radius-sm)] focus:bg-action focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium focus:text-on-action"
@@ -209,8 +222,10 @@ export function AppShell() {
         Skip to main dashboard
       </a>
 
+      <div className="fg-app-layer flex min-h-screen flex-col">
       <TopBar
         routes={NAV_ROUTES}
+        onRaiseAlert={() => setRaiseAlertOpen(true)}
         activeView={activeView}
         onSelectView={navigateToView}
         theme={theme}
@@ -234,7 +249,7 @@ export function AppShell() {
       <main
         id="main-workspace"
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-3.5 px-3 py-3.5 outline-none sm:px-5 sm:py-4"
+        className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-4 px-3 pt-4 pb-10 outline-none sm:px-6 sm:pt-5 lg:pb-[16vh]"
       >
         {/* Polite live operational status notice */}
         {statusNotice && (
@@ -256,13 +271,21 @@ export function AppShell() {
 
         {activeView === 'dashboard' ? (
           <>
-            <HeroSection weather={weather} theme={theme} />
+            <HeroSection
+              weather={weather}
+              activeIncidentsCount={openIncidentsCount}
+              criticalIncidentsCount={severeIncidentsCount}
+              fleetDeployedCount={deployedUnitsCount}
+              fleetTotalCount={fleet.length}
+              avgRiskIndex={avgRisk}
+              onNavigate={navigateToView}
+            />
 
             <KpiCardRow
-              activeIncidentsCount={
-                incidents.filter((i) => i.status !== 'Contained').length
+              activeIncidentsCount={openIncidentsCount}
+              highRiskCorridorsCount={
+                ops.corridors.filter((c) => c.riskLevel === 'High' || c.riskLevel === 'Critical').length
               }
-              highRiskCorridorsCount={12}
               sensorsOnlineCount={1248}
               sensorsUptimePct="99.2%"
               corridorsMonitoredLabel="5,600 km"
@@ -271,46 +294,44 @@ export function AppShell() {
               onNavigate={navigateToView}
             />
 
-            {/* Main Dashboard Asymmetric Grid matching Reference */}
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch">
-              {/* Left: Interactive Toronto Corridor Risk Map */}
-              <div className="lg:col-span-5">
-                <TorontoRiskMapCard
-                  theme={theme}
-                  incidents={incidents}
-                  fleet={fleet}
-                  selectedIncidentId={selectedIncidentId}
-                  onSelectIncident={(inc) => setSelectedIncidentId(inc.id)}
-                  onOpenCorridorMonitor={() => navigateToModule('corridor-map')}
+            {/* Command Overview grid (interactive map lives on the Live Map page) */}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              <div className="lg:col-span-7">
+                <RiskForecastCard
+                  points={forecast}
+                  lastRunLabel={lastPredictionLabel}
                 />
               </div>
-
-              {/* Right: Forecast + Recent Incidents (top), System Status + Quick Actions (bottom) */}
-              <div className="flex flex-col gap-4 lg:col-span-7">
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <RiskForecastCard
-                    points={forecast}
-                    lastRunLabel={lastPredictionLabel}
-                  />
-                  <RecentIncidentsCard
-                    incidents={incidents}
-                    onSelectIncident={(inc) => setSelectedIncidentId(inc.id)}
-                    onViewAll={() => navigateToModule('incident-log')}
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <SystemStatusCard subsystems={INITIAL_SUBSYSTEMS} />
-                  <QuickActionsCard
-                    onRaiseAlert={() => setRaiseAlertOpen(true)}
-                    onRunPrediction={handleRunPrediction}
-                    onDeployFleet={() => setDeployModalOpen(true)}
-                    predictionRunning={predictionRunning}
-                  />
-                </div>
+              <div className="lg:col-span-5">
+                <RecentIncidentsCard
+                  incidents={incidents}
+                  onSelectIncident={(inc) => setSelectedIncidentId(inc.id)}
+                  onViewAll={() => navigateToModule('incident-log')}
+                />
+              </div>
+              <div className="lg:col-span-5">
+                <SystemStatusCard subsystems={subsystems} />
+              </div>
+              <div className="lg:col-span-7">
+                <QuickActionsCard
+                  onRaiseAlert={() => setRaiseAlertOpen(true)}
+                  onRunPrediction={handleRunPrediction}
+                  onDeployFleet={() => setDeployModalOpen(true)}
+                  predictionRunning={predictionRunning}
+                />
               </div>
             </div>
           </>
+        ) : activeView === 'live-map' ? (
+          <LiveMapPage
+            theme={theme}
+            incidents={incidents}
+            fleet={fleet}
+            selectedIncidentId={selectedIncidentId}
+            onSelectIncident={(inc) => setSelectedIncidentId(inc.id)}
+            onOpenCorridorMonitor={() => navigateToModule('corridor-map')}
+            onNavigate={navigateToView}
+          />
         ) : (
           <OperationsSubViews
             view={activeView}
@@ -318,7 +339,7 @@ export function AppShell() {
             theme={theme}
             incidents={incidents}
             forecast={forecast}
-            sensors={INITIAL_SENSORS}
+            sensors={sensors}
             fleet={fleet}
             selectedIncidentId={selectedIncidentId}
             lastPredictionLabel={lastPredictionLabel}
@@ -341,7 +362,10 @@ export function AppShell() {
             {MODULE_LINKS.map((mod) => {
               const isCurrent =
                 (mod.id === 'command-overview' && activeView === 'dashboard') ||
-                (activeView !== 'dashboard' && activeModule === mod.id);
+                (mod.id === 'live-map' && activeView === 'live-map') ||
+                (activeView !== 'dashboard' &&
+                  activeView !== 'live-map' &&
+                  activeModule === mod.id);
               return (
                 <button
                   key={mod.id}
@@ -361,6 +385,7 @@ export function AppShell() {
           </div>
         </nav>
       </main>
+      </div>
 
       <IncidentDetailDrawer
         incident={selectedIncident}

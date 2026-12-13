@@ -1,9 +1,5 @@
+import { useOperationalData } from '@/data/OperationalDataProvider';
 import { useCallback, useMemo, useState } from 'react';
-import {
-  CRITICAL_INFRASTRUCTURE,
-  TORONTO_CORRIDORS,
-  TORONTO_RISK_ZONES,
-} from '@/data/corridorMonitoringData';
 import {
   filterCorridors,
   filterIncidentsByCorridorFilters,
@@ -41,21 +37,22 @@ function toggleArrayItem<T>(list: T[], item: T): T[] {
 }
 
 export function useCorridorMonitoring(incidents: WinterIncident[]) {
+  const ops = useOperationalData();
   const [filters, setFilters] = useState<CorridorFilterState>(INITIAL_FILTERS);
   const [layers, setLayers] = useState<MapLayerVisibility>(INITIAL_LAYERS);
   const [selectedCorridorId, setSelectedCorridorId] = useState<string | null>(
-    TORONTO_CORRIDORS[0]?.id ?? null,
+    ops.corridors[0]?.id ?? null,
   );
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
 
   const filteredCorridors = useMemo(
-    () => filterCorridors(TORONTO_CORRIDORS, filters, incidents),
-    [filters, incidents],
+    () => filterCorridors(ops.corridors, filters, incidents),
+    [ops.corridors, filters, incidents],
   );
 
   const filteredZones = useMemo(
-    () => filterRiskZones(TORONTO_RISK_ZONES, filters),
-    [filters],
+    () => filterRiskZones(ops.riskZones, filters),
+    [ops.riskZones, filters],
   );
 
   const filteredIncidents = useMemo(
@@ -64,23 +61,23 @@ export function useCorridorMonitoring(incidents: WinterIncident[]) {
   );
 
   const filteredInfrastructure = useMemo(() => {
-    if (filters.areas.length === 0) return CRITICAL_INFRASTRUCTURE;
-    return CRITICAL_INFRASTRUCTURE.filter((inf) =>
+    if (filters.areas.length === 0) return ops.infrastructure;
+    return ops.infrastructure.filter((inf) =>
       filters.areas.includes(inf.area),
     );
-  }, [filters.areas]);
+  }, [filters.areas, ops.infrastructure]);
 
   const selectedCorridor = useMemo(
     () =>
-      TORONTO_CORRIDORS.find((c) => c.id === selectedCorridorId) ??
+      ops.corridors.find((c) => c.id === selectedCorridorId) ??
       filteredCorridors[0] ??
       null,
-    [selectedCorridorId, filteredCorridors],
+    [ops.corridors, selectedCorridorId, filteredCorridors],
   );
 
   const selectedZone = useMemo(
-    () => TORONTO_RISK_ZONES.find((z) => z.id === selectedZoneId) ?? null,
-    [selectedZoneId],
+    () => ops.riskZones.find((z) => z.id === selectedZoneId) ?? null,
+    [ops.riskZones, selectedZoneId],
   );
 
   const selectCorridor = useCallback((id: string | null) => {

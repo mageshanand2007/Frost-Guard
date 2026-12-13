@@ -1,3 +1,4 @@
+import { useOperationalData } from '@/data/OperationalDataProvider';
 import {
   Broadcast,
   MapTrifold,
@@ -5,10 +6,6 @@ import {
   Play,
 } from '@phosphor-icons/react';
 import { TorontoLeafletMap } from '@/components/corridor/TorontoLeafletMap';
-import {
-  CRITICAL_INFRASTRUCTURE,
-  TORONTO_CORRIDORS,
-} from '@/data/corridorMonitoringData';
 import { FLEET_STATUS_ORDER, FLEET_STATUS_VISUALS } from '@/services/fleetPresentation';
 import type { MapLayerVisibility } from '@/types/corridor';
 import type { FleetRoute, FleetVehicle } from '@/types/fleet';
@@ -52,6 +49,7 @@ export function FleetLiveMapPanel({
   onToggleSimulation,
   onToggleLayer,
 }: FleetLiveMapPanelProps) {
+  const ops = useOperationalData();
   return (
     <section
       aria-labelledby="fleet-live-map-heading"
@@ -131,9 +129,9 @@ export function FleetLiveMapPanel({
 
       <TorontoLeafletMap
         theme={theme}
-        corridors={TORONTO_CORRIDORS}
+        corridors={ops.corridors}
         zones={[]}
-        infrastructure={CRITICAL_INFRASTRUCTURE}
+        infrastructure={ops.infrastructure}
         incidents={[]}
         fleet={[]}
         fleetPositions={[]}

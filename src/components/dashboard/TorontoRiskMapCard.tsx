@@ -1,14 +1,10 @@
+import { useOperationalData } from '@/data/OperationalDataProvider';
 import { useMemo, useState } from 'react';
 import { ArrowRight, MapTrifold } from '@phosphor-icons/react';
 import { TorontoLeafletMap } from '@/components/corridor/TorontoLeafletMap';
-import {
-  CRITICAL_INFRASTRUCTURE,
-  INITIAL_FLEET_POSITIONS,
-  TORONTO_CORRIDORS,
-  TORONTO_RISK_ZONES,
-} from '@/data/corridorMonitoringData';
 import { getRiskColorConfig } from '@/services/corridorProcessor';
 import type { MapLayerVisibility } from '@/types/corridor';
+import type { FleetRoute, FleetVehicle } from '@/types/fleet';
 import type { FleetUnit, RiskLevel, ThemeMode, WinterIncident } from '@/types/shell';
 
 interface TorontoRiskMapCardProps {
@@ -18,6 +14,17 @@ interface TorontoRiskMapCardProps {
   selectedIncidentId: string | null;
   onSelectIncident: (incident: WinterIncident) => void;
   onOpenCorridorMonitor: (corridorId?: string) => void;
+  /** Overrides the default compact layer set (used by the Live Map page). */
+  layers?: MapLayerVisibility;
+  heightClass?: string;
+  title?: string;
+  subtitle?: string;
+  vehicles?: FleetVehicle[];
+  routes?: FleetRoute[];
+  selectedVehicleId?: string | null;
+  selectedRouteId?: string | null;
+  onSelectVehicle?: (id: string) => void;
+  onSelectRoute?: (id: string) => void;
 }
 
 const LEGEND_ITEMS: RiskLevel[] = ['Low', 'Moderate', 'High', 'Critical'];
@@ -40,7 +47,18 @@ export function TorontoRiskMapCard({
   selectedIncidentId,
   onSelectIncident,
   onOpenCorridorMonitor,
+  layers = COMPACT_LAYERS,
+  heightClass = 'h-[290px] sm:h-[340px] lg:h-full lg:min-h-[340px]',
+  title = 'Risk Map',
+  subtitle = 'Toronto & GTA Corridors',
+  vehicles,
+  routes,
+  selectedVehicleId,
+  selectedRouteId,
+  onSelectVehicle,
+  onSelectRoute,
 }: TorontoRiskMapCardProps) {
+  const ops = useOperationalData();
   const [riskFilter, setRiskFilter] = useState<RiskLevel | 'All'>('All');
   const [selectedCorridorId, setSelectedCorridorId] = useState<string | null>(null);
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
@@ -48,17 +66,17 @@ export function TorontoRiskMapCard({
   const visibleCorridors = useMemo(
     () =>
       riskFilter === 'All'
-        ? TORONTO_CORRIDORS
-        : TORONTO_CORRIDORS.filter((c) => c.riskLevel === riskFilter),
-    [riskFilter],
+        ? ops.corridors
+        : ops.corridors.filter((c) => c.riskLevel === riskFilter),
+    [ops.corridors, riskFilter],
   );
 
   const visibleZones = useMemo(
     () =>
       riskFilter === 'All'
-        ? TORONTO_RISK_ZONES
-        : TORONTO_RISK_ZONES.filter((z) => z.riskLevel === riskFilter),
-    [riskFilter],
+        ? ops.riskZones
+        : ops.riskZones.filter((z) => z.riskLevel === riskFilter),
+    [ops.riskZones, riskFilter],
   );
 
   const visibleIncidents = useMemo(
@@ -77,20 +95,17 @@ export function TorontoRiskMapCard({
       {/* Header */}
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <MapTrifold
-            size={20}
-            weight="duotone"
-            aria-hidden="true"
-            className="text-emerald-accent"
-          />
+          <span className="fg-tile fg-tile-blue h-9 w-9 rounded-xl">
+            <MapTrifold size={18} weight="fill" aria-hidden="true" />
+          </span>
           <h2
             id="risk-map-heading"
-            className="text-[16px] font-semibold tracking-[-0.01em] text-ink-primary"
+            className="fg-heading text-[16px] font-bold tracking-[-0.01em]"
           >
-            Risk Map
+            {title}
           </h2>
           <span className="hidden font-mono text-[11px] text-ink-muted sm:inline">
-            · Toronto &amp; GTA Corridors
+            · {subtitle}
           </span>
         </div>
 
@@ -120,11 +135,11 @@ export function TorontoRiskMapCard({
           theme={theme}
           corridors={visibleCorridors}
           zones={visibleZones}
-          infrastructure={CRITICAL_INFRASTRUCTURE}
+          infrastructure={ops.infrastructure}
           incidents={visibleIncidents}
           fleet={fleet}
-          fleetPositions={INITIAL_FLEET_POSITIONS}
-          layers={COMPACT_LAYERS}
+          fleetPositions={ops.fleetPositions}
+          layers={layers}
           selectedCorridorId={selectedCorridorId}
           selectedZoneId={selectedZoneId}
           selectedIncidentId={selectedIncidentId}
@@ -137,7 +152,13 @@ export function TorontoRiskMapCard({
             setSelectedCorridorId(null);
           }}
           onSelectIncident={onSelectIncident}
-          heightClass="h-[290px] sm:h-[340px] lg:h-full lg:min-h-[340px]"
+          vehicles={vehicles}
+          routes={routes}
+          selectedVehicleId={selectedVehicleId}
+          selectedRouteId={selectedRouteId}
+          onSelectVehicle={onSelectVehicle}
+          onSelectRoute={onSelectRoute}
+          heightClass={heightClass}
         />
       </div>
 

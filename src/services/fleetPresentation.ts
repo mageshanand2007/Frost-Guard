@@ -13,26 +13,26 @@ export const FLEET_STATUS_VISUALS: Record<
   FleetStatusVisual
 > = {
   Active: {
-    hex: '#4ADE80',
+    hex: '#0E9C70',
     badgeClass:
       'bg-status-nominal-bg border-status-nominal-border text-status-nominal',
     label: 'Active',
     description: 'Deployed on an assigned winter route',
   },
   Available: {
-    hex: '#38BDF8',
+    hex: '#168BEB',
     badgeClass: 'bg-sev-advisory-bg border-sev-advisory-border text-sev-advisory',
     label: 'Available',
     description: 'Depot-ready for dispatch',
   },
   Maintenance: {
-    hex: '#EAB308',
+    hex: '#D97706',
     badgeClass: 'bg-sev-high-bg border-sev-high-border text-sev-high',
     label: 'Maintenance',
     description: 'In service bay or awaiting parts',
   },
   Offline: {
-    hex: '#94A3B8',
+    hex: '#60758D',
     badgeClass: 'bg-status-stale-bg border-status-stale-border text-status-stale',
     label: 'Offline',
     description: 'Out of service / no telemetry',
@@ -60,22 +60,22 @@ export const ROUTE_STATUS_VISUALS: Record<
   { hex: string; badgeClass: string }
 > = {
   Unassigned: {
-    hex: '#94A3B8',
+    hex: '#60758D',
     badgeClass:
       'bg-status-stale-bg border-status-stale-border text-status-stale',
   },
   Assigned: {
-    hex: '#38BDF8',
+    hex: '#168BEB',
     badgeClass:
       'bg-sev-advisory-bg border-sev-advisory-border text-sev-advisory',
   },
   'In Progress': {
-    hex: '#4ADE80',
+    hex: '#0E9C70',
     badgeClass:
       'bg-status-nominal-bg border-status-nominal-border text-status-nominal',
   },
   Completed: {
-    hex: '#22C55E',
+    hex: '#16A34A',
     badgeClass:
       'bg-status-nominal-bg border-status-nominal-border text-status-nominal',
   },
@@ -97,13 +97,13 @@ export function clampPct(value: number): number {
 export function getFluidBarColor(pct: number): string {
   if (pct <= 20) return '#EF4444';
   if (pct <= 40) return '#F97316';
-  if (pct <= 60) return '#EAB308';
-  return '#22C55E';
+  if (pct <= 60) return '#D97706';
+  return '#16A34A';
 }
 
 export function getHealthBarColor(pct: number): string {
   if (pct < 60) return '#EF4444';
   if (pct < 80) return '#F97316';
-  if (pct < 90) return '#EAB308';
-  return '#22C55E';
+  if (pct < 90) return '#D97706';
+  return '#16A34A';
 }

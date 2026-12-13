@@ -31,7 +31,7 @@ export function FleetKpiStrip({ summary }: FleetKpiStripProps) {
       label: 'Active',
       value: String(summary.activeCount),
       detail: `of ${summary.totalVehicles} units`,
-      tone: '#4ADE80',
+      tone: '#0E9C70',
       Icon: Truck,
     },
     {
@@ -39,7 +39,7 @@ export function FleetKpiStrip({ summary }: FleetKpiStripProps) {
       label: 'Available',
       value: String(summary.availableCount),
       detail: 'Depot ready',
-      tone: '#38BDF8',
+      tone: '#168BEB',
       Icon: CheckCircle,
     },
     {
@@ -47,7 +47,7 @@ export function FleetKpiStrip({ summary }: FleetKpiStripProps) {
       label: 'Maintenance',
       value: String(summary.maintenanceCount),
       detail: `${summary.overdueServiceCount} service alerts`,
-      tone: '#EAB308',
+      tone: '#D97706',
       Icon: Warning,
     },
     {
@@ -55,7 +55,7 @@ export function FleetKpiStrip({ summary }: FleetKpiStripProps) {
       label: 'Offline',
       value: String(summary.offlineCount),
       detail: 'Out of service',
-      tone: '#94A3B8',
+      tone: '#60758D',
       Icon: GasPump,
     },
     {
@@ -63,7 +63,7 @@ export function FleetKpiStrip({ summary }: FleetKpiStripProps) {
       label: 'Distance Today',
       value: `${summary.distanceTodayKm.toFixed(1)} km`,
       detail: 'Fleet odometer delta',
-      tone: '#38BDF8',
+      tone: '#168BEB',
       Icon: Path,
     },
     {
@@ -79,7 +79,7 @@ export function FleetKpiStrip({ summary }: FleetKpiStripProps) {
       label: 'Route Completion',
       value: `${summary.routeCompletionPct}%`,
       detail: `${summary.completedRoutes}/${summary.totalRoutes} routes closed`,
-      tone: '#4ADE80',
+      tone: '#0E9C70',
       Icon: ChartBar,
     },
   ];
