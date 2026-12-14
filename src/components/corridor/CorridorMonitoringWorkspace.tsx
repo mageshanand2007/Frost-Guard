@@ -1,8 +1,8 @@
+import { useOperationalData } from '@/data/OperationalDataProvider';
 import { MapTrifold } from '@phosphor-icons/react';
 import { CorridorDetailPanel } from '@/components/corridor/CorridorDetailPanel';
 import { CorridorFilterBar } from '@/components/corridor/CorridorFilterBar';
 import { TorontoLeafletMap } from '@/components/corridor/TorontoLeafletMap';
-import { INITIAL_FLEET_POSITIONS } from '@/data/corridorMonitoringData';
 import { useCorridorMonitoring } from '@/hooks/useCorridorMonitoring';
 import { getRiskColorConfig } from '@/services/corridorProcessor';
 import type { MapLayerVisibility } from '@/types/corridor';
@@ -34,6 +34,7 @@ export function CorridorMonitoringWorkspace({
   selectedIncidentId,
   onSelectIncident,
 }: CorridorMonitoringWorkspaceProps) {
+  const ops = useOperationalData();
   const {
     filters,
     layers,
@@ -123,7 +124,7 @@ export function CorridorMonitoringWorkspace({
               infrastructure={filteredInfrastructure}
               incidents={filteredIncidents}
               fleet={fleet}
-              fleetPositions={INITIAL_FLEET_POSITIONS}
+              fleetPositions={ops.fleetPositions}
               layers={layers}
               selectedCorridorId={selectedCorridor?.id ?? null}
               selectedZoneId={selectedZone?.id ?? null}

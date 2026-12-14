@@ -1,11 +1,18 @@
 import {
   Broadcast,
+  RoadHorizon,
   ShieldCheck,
-  Snowflake,
   Stack,
   WarningOctagon,
 } from '@phosphor-icons/react';
 import type { RiskLevel, WorkspaceViewId } from '@/types/shell';
+
+const RISK_PILL: Record<RiskLevel, string> = {
+  Low: 'border-status-nominal-border bg-status-nominal-bg text-status-nominal',
+  Moderate: 'border-sev-high-border bg-sev-high-bg text-sev-high',
+  High: 'border-sev-critical-border bg-sev-critical-bg text-sev-critical',
+  Critical: 'border-sev-critical-solid bg-sev-critical-solid text-white',
+};
 
 interface KpiCardRowProps {
   activeIncidentsCount: number;
@@ -35,17 +42,17 @@ export function KpiCardRow({
         <button
           type="button"
           onClick={() => onNavigate('incidents')}
-          className="fg-glass-card fg-focus-ring group flex items-center gap-3.5 rounded-[var(--radius-lg)] px-4 py-3.5 text-left transition-colors duration-[var(--duration-fast)] hover:bg-hover"
+          className="fg-glass-card fg-focus-ring group flex items-center gap-3.5 fg-lift rounded-[var(--radius-lg)] px-4 py-3.5 text-left"
         >
-          <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-sev-critical-border bg-sev-critical-bg text-sev-critical">
-            <WarningOctagon size={24} weight="duotone" aria-hidden="true" />
+          <span className="fg-tile fg-tile-orange h-12 w-12 shrink-0">
+            <WarningOctagon size={24} weight="fill" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[12px] font-medium text-ink-secondary">
               Active Incidents
             </div>
             <div className="mt-0.5 flex items-center gap-2">
-              <span className="fg-tabular text-[26px] leading-8 font-bold tracking-[-0.02em] text-ink-primary">
+              <span className="fg-tabular fg-heading text-[26px] leading-8 font-bold tracking-[-0.02em]">
                 {activeIncidentsCount}
               </span>
               <span className="inline-flex items-center rounded-full border border-sev-critical-border bg-sev-critical-bg px-2 py-0.5 font-mono text-[11px] font-semibold text-sev-critical">
@@ -59,17 +66,17 @@ export function KpiCardRow({
         <button
           type="button"
           onClick={() => onNavigate('monitoring')}
-          className="fg-glass-card fg-focus-ring group flex items-center gap-3.5 rounded-[var(--radius-lg)] px-4 py-3.5 text-left transition-colors duration-[var(--duration-fast)] hover:bg-hover"
+          className="fg-glass-card fg-focus-ring group flex items-center gap-3.5 fg-lift rounded-[var(--radius-lg)] px-4 py-3.5 text-left"
         >
-          <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-sev-advisory-border bg-sev-advisory-bg text-ice">
-            <Stack size={24} weight="duotone" aria-hidden="true" />
+          <span className="fg-tile fg-tile-purple h-12 w-12 shrink-0">
+            <Stack size={24} weight="fill" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[12px] font-medium text-ink-secondary">
               High-Risk Corridors
             </div>
             <div className="mt-0.5 flex items-center gap-2">
-              <span className="fg-tabular text-[26px] leading-8 font-bold tracking-[-0.02em] text-ink-primary">
+              <span className="fg-tabular fg-heading text-[26px] leading-8 font-bold tracking-[-0.02em]">
                 {highRiskCorridorsCount}
               </span>
               <span className="inline-flex items-center rounded-full border border-sev-critical-border bg-sev-critical-bg px-2 py-0.5 font-mono text-[11px] font-semibold text-sev-critical">
@@ -83,17 +90,17 @@ export function KpiCardRow({
         <button
           type="button"
           onClick={() => onNavigate('monitoring')}
-          className="fg-glass-card fg-focus-ring group flex items-center gap-3.5 rounded-[var(--radius-lg)] px-4 py-3.5 text-left transition-colors duration-[var(--duration-fast)] hover:bg-hover"
+          className="fg-glass-card fg-focus-ring group flex items-center gap-3.5 fg-lift rounded-[var(--radius-lg)] px-4 py-3.5 text-left"
         >
-          <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-emerald-border bg-emerald-tint text-emerald-accent">
-            <Broadcast size={24} weight="duotone" aria-hidden="true" />
+          <span className="fg-tile fg-tile-green h-12 w-12 shrink-0">
+            <Broadcast size={24} weight="fill" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[12px] font-medium text-ink-secondary">
               Sensors Online
             </div>
             <div className="mt-0.5 flex items-center gap-2">
-              <span className="fg-tabular text-[26px] leading-8 font-bold tracking-[-0.02em] text-ink-primary">
+              <span className="fg-tabular fg-heading text-[26px] leading-8 font-bold tracking-[-0.02em]">
                 {sensorsOnlineCount.toLocaleString('en-CA')}
               </span>
               <span className="inline-flex items-center rounded-full border border-status-nominal-border bg-status-nominal-bg px-2 py-0.5 font-mono text-[11px] font-semibold text-status-nominal">
@@ -107,17 +114,17 @@ export function KpiCardRow({
         <button
           type="button"
           onClick={() => onNavigate('resources')}
-          className="fg-glass-card fg-focus-ring group flex items-center gap-3.5 rounded-[var(--radius-lg)] px-4 py-3.5 text-left transition-colors duration-[var(--duration-fast)] hover:bg-hover"
+          className="fg-glass-card fg-focus-ring group flex items-center gap-3.5 fg-lift rounded-[var(--radius-lg)] px-4 py-3.5 text-left"
         >
-          <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-status-nominal-border bg-status-nominal-bg text-status-nominal">
-            <Snowflake size={24} weight="duotone" aria-hidden="true" />
+          <span className="fg-tile fg-tile-blue h-12 w-12 shrink-0">
+            <RoadHorizon size={24} weight="fill" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[12px] font-medium text-ink-secondary">
               Corridors Monitored
             </div>
             <div className="mt-0.5 flex items-center gap-2">
-              <span className="fg-tabular truncate text-[24px] leading-8 font-bold tracking-[-0.02em] text-ink-primary">
+              <span className="fg-tabular truncate fg-heading text-[24px] leading-8 font-bold tracking-[-0.02em]">
                 {corridorsMonitoredLabel}
               </span>
             </div>
@@ -128,20 +135,20 @@ export function KpiCardRow({
         <button
           type="button"
           onClick={() => onNavigate('prediction')}
-          className="fg-glass-card fg-focus-ring group flex items-center gap-3.5 rounded-[var(--radius-lg)] px-4 py-3.5 text-left transition-colors duration-[var(--duration-fast)] hover:bg-hover sm:col-span-2 lg:col-span-1"
+          className="fg-glass-card fg-focus-ring group flex items-center gap-3.5 fg-lift rounded-[var(--radius-lg)] px-4 py-3.5 text-left sm:col-span-2 lg:col-span-1"
         >
-          <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-sev-advisory-border bg-sev-advisory-bg text-ice">
-            <ShieldCheck size={24} weight="duotone" aria-hidden="true" />
+          <span className="fg-tile fg-tile-blue h-12 w-12 shrink-0">
+            <ShieldCheck size={24} weight="fill" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[12px] font-medium text-ink-secondary">
               Risk Index (Avg)
             </div>
             <div className="mt-0.5 flex items-center gap-2">
-              <span className="fg-tabular text-[26px] leading-8 font-bold tracking-[-0.02em] text-ink-primary">
+              <span className="fg-tabular fg-heading text-[26px] leading-8 font-bold tracking-[-0.02em]">
                 {avgRiskIndex}
               </span>
-              <span className="inline-flex items-center rounded-full border border-sev-high-border bg-sev-high-bg px-2 py-0.5 text-[11px] font-semibold text-sev-high">
+              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${RISK_PILL[overallRiskLevel]}`}>
                 {overallRiskLevel}
               </span>
             </div>

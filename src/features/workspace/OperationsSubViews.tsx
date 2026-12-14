@@ -1,3 +1,4 @@
+import { useOperationalData } from '@/data/OperationalDataProvider';
 import { useState } from 'react';
 import {
   Broadcast,
@@ -11,10 +12,6 @@ import { CorridorMonitoringWorkspace } from '@/components/corridor/CorridorMonit
 import { RiskForecastCard } from '@/components/dashboard/RiskForecastCard';
 import { FleetManagementWorkspace } from '@/components/fleet/FleetManagementWorkspace';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import {
-  CRITICAL_INFRASTRUCTURE,
-  WARMING_CENTRES,
-} from '@/data/corridorMonitoringData';
 import type {
   FleetUnit,
   ForecastPoint,
@@ -27,7 +24,7 @@ import type {
 } from '@/types/shell';
 
 interface OperationsSubViewsProps {
-  view: Exclude<WorkspaceViewId, 'dashboard'>;
+  view: Exclude<WorkspaceViewId, 'dashboard' | 'live-map'>;
   activeModule: OperationsModuleId;
   theme: ThemeMode;
   incidents: WinterIncident[];
@@ -57,6 +54,7 @@ export function OperationsSubViews({
   onRunPrediction,
   onOpenAlertModal,
 }: OperationsSubViewsProps) {
+  const ops = useOperationalData();
   const [query, setQuery] = useState('');
   const [severityFilter, setSeverityFilter] = useState<RiskLevel | 'All'>('All');
 
@@ -122,7 +120,7 @@ export function OperationsSubViews({
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {CRITICAL_INFRASTRUCTURE.map((inf) => (
+                {ops.infrastructure.map((inf) => (
                   <div
                     key={inf.id}
                     className="rounded-[var(--radius-md)] border border-subtle bg-elevated p-4"
@@ -437,7 +435,7 @@ export function OperationsSubViews({
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {WARMING_CENTRES.map((wc) => {
+              {ops.warmingCentres.map((wc) => {
                 const pct = Math.round((wc.occupied / wc.capacity) * 100);
                 return (
                   <div
@@ -470,7 +468,7 @@ export function OperationsSubViews({
                         className="h-full rounded-full"
                         style={{
                           width: `${pct}%`,
-                          backgroundColor: pct >= 85 ? '#F97316' : '#22C55E',
+                          backgroundColor: pct >= 85 ? '#F97316' : '#16A34A',
                         }}
                       />
                     </div>

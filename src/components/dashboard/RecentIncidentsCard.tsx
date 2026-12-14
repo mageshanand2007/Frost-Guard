@@ -34,7 +34,7 @@ export function RecentIncidentsCard({
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2
           id="recent-incidents-heading"
-          className="text-[16px] font-semibold tracking-[-0.01em] text-ink-primary"
+          className="fg-heading text-[16px] font-bold tracking-[-0.01em]"
         >
           Recent Incidents
         </h2>

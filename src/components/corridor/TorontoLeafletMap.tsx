@@ -116,10 +116,10 @@ export function TorontoLeafletMap({
     });
 
     const baseLand = L.polygon(TORONTO_LAND_OUTLINE, {
-      color: 'rgba(148, 163, 184, 0.25)',
+      color: 'rgba(15, 23, 42, 0.16)',
       weight: 1,
-      fillColor: '#0C2438',
-      fillOpacity: 0.55,
+      fillColor: '#EBF2FA',
+      fillOpacity: 0.9,
       interactive: false,
     }).addTo(map);
 
@@ -172,11 +172,8 @@ export function TorontoLeafletMap({
 
     if (baseLandLayerRef.current) {
       baseLandLayerRef.current.setStyle({
-        fillColor: theme === 'command-dark' ? '#0C2438' : '#EBF2FA',
-        color:
-          theme === 'command-dark'
-            ? 'rgba(148, 163, 184, 0.25)'
-            : 'rgba(15, 23, 42, 0.16)',
+        fillColor: '#EBF2FA',
+        color: 'rgba(15, 23, 42, 0.16)',
       });
     }
   }, [theme]);
@@ -226,9 +223,9 @@ export function TorontoLeafletMap({
 
         if (isSelected) {
           L.polyline(corridor.coordinates, {
-            color: '#FFFFFF',
+            color: '#168BEB',
             weight: 9,
-            opacity: 0.32,
+            opacity: 0.22,
             interactive: false,
           }).addTo(groups.corridors);
         }
@@ -259,8 +256,8 @@ export function TorontoLeafletMap({
           inf.status === 'Icing Watch'
             ? '#F97316'
             : inf.status === 'Elevated Load'
-              ? '#EAB308'
-              : '#38BDF8';
+              ? '#D97706'
+              : '#168BEB';
 
         const marker = L.circleMarker([inf.lat, inf.lng], {
           radius: 6,
@@ -295,7 +292,7 @@ export function TorontoLeafletMap({
           iconSize: [28, 28],
           iconAnchor: [14, 18],
           html: `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;${
-            isSelected ? 'box-shadow:0 0 0 2px #4ADE80;' : ''
+            isSelected ? 'box-shadow:0 0 0 2px #0E9C70;' : ''
           }">
             <svg width="24" height="22" viewBox="0 0 26 24" fill="none">
               <path d="M13 2L24 21H2L13 2Z" fill="${cfg.hex}" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/>
@@ -320,13 +317,13 @@ export function TorontoLeafletMap({
       fleetPositions.forEach((pos) => {
         const unit = fleet.find((u) => u.id === pos.unitId);
         const isDeployed = unit?.status === 'Deployed';
-        const dotColor = isDeployed ? '#4ADE80' : '#38BDF8';
+        const dotColor = isDeployed ? '#0E9C70' : '#168BEB';
 
         const icon = L.divIcon({
           className: '',
           iconSize: [74, 22],
           iconAnchor: [37, 11],
-          html: `<div style="display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:9999px;background:rgba(6,21,34,0.92);border:1px solid ${dotColor};color:#F4F8FC;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:600;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,0.45);">
+          html: `<div style="display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:9999px;background:rgba(255,255,255,0.96);border:1px solid ${dotColor};color:#172B45;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:600;white-space:nowrap;box-shadow:0 2px 8px rgba(22,139,235,0.22);">
             <span style="width:6px;height:6px;border-radius:9999px;background:${dotColor};display:inline-block;"></span>
             <span>${pos.unitId}</span>
           </div>`,
@@ -413,13 +410,13 @@ export function TorontoLeafletMap({
             <span style="position:absolute;top:-5px;left:50%;width:0;height:0;transform:translateX(-50%) rotate(${vehicle.telemetry.headingDeg}deg);border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:7px solid ${visual.hex};opacity:0.9;"></span>
             <div style="width:26px;height:26px;border-radius:8px;background:${visual.hex};border:2px solid #FFFFFF;box-shadow:${
               isSelected
-                ? `0 0 0 3px rgba(255,255,255,0.72), 0 0 16px ${visual.hex}`
-                : '0 2px 8px rgba(0,0,0,0.5)'
+                ? `0 0 0 3px rgba(22,139,235,0.45), 0 0 16px ${visual.hex}`
+                : '0 2px 8px rgba(23,43,69,0.25)'
             };display:flex;align-items:center;justify-content:center;">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M3 7h9v8H3V7Zm9 3h4l3 3v2h-7v-5Z" fill="#061522"/>
-                <circle cx="7" cy="17" r="1.6" fill="#061522"/>
-                <circle cx="16" cy="17" r="1.6" fill="#061522"/>
+                <path d="M3 7h9v8H3V7Zm9 3h4l3 3v2h-7v-5Z" fill="#FFFFFF"/>
+                <circle cx="7" cy="17" r="1.6" fill="#FFFFFF"/>
+                <circle cx="16" cy="17" r="1.6" fill="#FFFFFF"/>
               </svg>
             </div>
           </div>`,
@@ -510,13 +507,13 @@ export function TorontoLeafletMap({
       <div
         role="group"
         aria-label="Corridor map zoom controls"
-        className="absolute bottom-3 left-3 z-[400] flex flex-col overflow-hidden rounded-[var(--radius-sm)] border border-white/15 bg-[#081A2A]/90 shadow-lg backdrop-blur-md"
+        className="absolute bottom-3 left-3 z-[400] flex flex-col overflow-hidden rounded-[var(--radius-sm)] border border-[#C8E2F5] bg-white/95 shadow-[0_8px_20px_rgb(22_139_235_/_0.14)] backdrop-blur-md"
       >
         <button
           type="button"
           onClick={handleZoomIn}
           aria-label="Zoom in corridor map"
-          className="fg-focus-ring flex h-9 w-9 items-center justify-center border-b border-white/10 text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
+          className="fg-focus-ring flex h-9 w-9 items-center justify-center border-b border-[#C8E2F5] text-[#172B45] transition-colors hover:bg-[#D6ECFF] hover:text-[#0F74CC]"
         >
           <Plus size={14} weight="bold" aria-hidden="true" />
         </button>
@@ -524,7 +521,7 @@ export function TorontoLeafletMap({
           type="button"
           onClick={handleZoomOut}
           aria-label="Zoom out corridor map"
-          className="fg-focus-ring flex h-9 w-9 items-center justify-center border-b border-white/10 text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
+          className="fg-focus-ring flex h-9 w-9 items-center justify-center border-b border-[#C8E2F5] text-[#172B45] transition-colors hover:bg-[#D6ECFF] hover:text-[#0F74CC]"
         >
           <Minus size={14} weight="bold" aria-hidden="true" />
         </button>
@@ -532,14 +529,14 @@ export function TorontoLeafletMap({
           type="button"
           onClick={handleRecenter}
           aria-label="Recenter map on Toronto GTA"
-          className="fg-focus-ring flex h-9 w-9 items-center justify-center text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
+          className="fg-focus-ring flex h-9 w-9 items-center justify-center text-[#172B45] transition-colors hover:bg-[#D6ECFF] hover:text-[#0F74CC]"
         >
           <Crosshair size={14} weight="regular" aria-hidden="true" />
         </button>
       </div>
 
       {/* Zoom Badge */}
-      <div className="pointer-events-none absolute top-3 left-3 z-[400] rounded-[var(--radius-xs)] border border-white/15 bg-[#081A2A]/85 px-2 py-0.5 font-mono text-[10px] text-slate-200 backdrop-blur-md">
+      <div className="pointer-events-none absolute top-3 left-3 z-[400] rounded-[var(--radius-xs)] border border-[#C8E2F5] bg-white/95 px-2 py-0.5 font-mono text-[10px] text-[#172B45] backdrop-blur-md">
         TORONTO GTA · Z{zoomLevel}
       </div>
     </div>

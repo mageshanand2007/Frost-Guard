@@ -6,6 +6,7 @@ export type RiskLevel = 'Low' | 'Moderate' | 'High' | 'Critical';
 
 export type WorkspaceViewId =
   | 'dashboard'
+  | 'live-map'
   | 'monitoring'
   | 'prediction'
   | 'incidents'
@@ -14,6 +15,7 @@ export type WorkspaceViewId =
 
 export type OperationsModuleId =
   | 'command-overview'
+  | 'live-map'
   | 'corridor-map'
   | 'plow-salt-fleet'
   | 'warming-centres'
@@ -97,4 +99,14 @@ export interface SensorNode {
   gripIndex: number;
   precipRateMmHr: number;
   status: 'Online' | 'Warning';
+}
+
+export interface AlertRecord {
+  id: string;
+  createdAt: string;
+  title: string;
+  corridor: string;
+  riskLevel: RiskLevel;
+  channel: 'City 311' | 'Toronto Hydro' | 'EMS CAD' | 'Internal';
+  incidentId: string | null;
 }

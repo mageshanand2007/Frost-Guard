@@ -1,41 +1,63 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ThemeMode } from '@/types/shell';
 
-const STORAGE_KEY = 'frostguard-theme';
-const DEFAULT_THEME: ThemeMode = 'command-dark';
+/** What the user chose. `system` follows the operating system's dark-mode setting. */
+export type ThemePreference = 'light' | 'dark' | 'system';
 
-function readInitialTheme(): ThemeMode {
-  if (typeof document === 'undefined') return DEFAULT_THEME;
-  const attr = document.documentElement.getAttribute('data-theme');
-  if (attr === 'daylight-field' || attr === 'command-dark') {
-    return attr;
-  }
+const STORAGE_KEY = 'frostguard-theme-preference';
+const DEFAULT_PREFERENCE: ThemePreference = 'light';
+const DARK_QUERY = '(prefers-color-scheme: dark)';
+
+function isPreference(value: unknown): value is ThemePreference {
+  return value === 'light' || value === 'dark' || value === 'system';
+}
+
+function readStoredPreference(): ThemePreference {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === 'daylight-field' || stored === 'command-dark') {
-      return stored;
-    }
+    if (isPreference(stored)) return stored;
   } catch {
-    // Ignore storage access restrictions
+    // Storage can be unavailable (private mode, blocked cookies); fall back to the default.
   }
-  return DEFAULT_THEME;
+  return DEFAULT_PREFERENCE;
+}
+
+function systemPrefersDark(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia(DARK_QUERY).matches;
+}
+
+/** Maps a preference (plus the current OS setting) to the palette applied to <html>. */
+export function resolveTheme(preference: ThemePreference, osPrefersDark: boolean): ThemeMode {
+  if (preference === 'dark') return 'command-dark';
+  if (preference === 'light') return 'daylight-field';
+  return osPrefersDark ? 'command-dark' : 'daylight-field';
 }
 
 export function useTheme() {
-  const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
+  const [preference, setPreference] = useState<ThemePreference>(readStoredPreference);
+  const [osPrefersDark, setOsPrefersDark] = useState<boolean>(systemPrefersDark);
+
+  // Track OS changes so "System" updates live while the app is open.
+  useEffect(() => {
+    const media = window.matchMedia(DARK_QUERY);
+    const onChange = (event: MediaQueryListEvent) => setOsPrefersDark(event.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+
+  const theme = resolveTheme(preference, osPrefersDark);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, theme);
+      localStorage.setItem(STORAGE_KEY, preference);
     } catch {
       // Ignore storage access restrictions
     }
-  }, [theme]);
+  }, [preference]);
 
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'command-dark' ? 'daylight-field' : 'command-dark'));
-  }, []);
-
-  return { theme, setTheme, toggleTheme };
+  return { preference, setPreference, theme };
 }

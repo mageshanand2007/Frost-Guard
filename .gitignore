@@ -1,1 +1,7 @@
 node_modules
+
+# Local environment and Supabase secrets
+.env
+.env.*
+!.env.example
+supabase/.temp/

@@ -134,7 +134,7 @@ export function FleetRoster({
                       <span className="fg-tabular font-mono text-[11px] text-ink-primary">
                         {vehicle.fuelPct}%
                       </span>
-                      <MiniBar value={vehicle.fuelPct} color="#38BDF8" />
+                      <MiniBar value={vehicle.fuelPct} color="#168BEB" />
                     </td>
                     <td className="px-3.5 py-2.5 text-right">
                       <span className="fg-tabular font-mono text-[11px] text-ink-primary">
