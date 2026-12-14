@@ -154,6 +154,8 @@ const STATE_KEY_BY_COLLECTION: Record<CollectionKey, keyof OperationalState> = {
 
 export type DataSource = 'supabase' | 'seed';
 
+const WEATHER_SYNC_MS = 15 * 60 * 1000;
+
 export interface OperationalDataContextValue extends OperationalState {
   /** 'supabase' once rows have been loaded from the project, otherwise 'seed'. */
   source: DataSource;
@@ -202,19 +204,10 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
     if (!client) return () => undefined;
 
     let cancelled = false;
+    let weatherTimer: number | undefined;
     const unsubscribers: Array<() => void> = [];
 
     const load = async () => {
-      // Writes need an authenticated session (RLS). Anonymous sign-in is
-      // attempted; if disabled in the project, reads still work.
-      const { data: sessionData } = await client.auth.getSession();
-      if (!sessionData.session) {
-        const { error: anonError } = await client.auth.signInAnonymously();
-        if (anonError) {
-          reportError(`Read-only: could not start a session for writes (${anonError.message}).`);
-        }
-      }
-
       const tables = Object.keys(TABLE_TO_KEY) as EntityTable[];
       const results = await Promise.allSettled(
         tables.map(async (table) => {
@@ -268,6 +261,18 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
           }),
         );
       });
+
+      // Weather: the Edge Function holds the WeatherAPI key server-side and
+      // writes current conditions, the 7-day forecast and alerts to Supabase.
+      // The dashboard receives those rows through the realtime subscriptions.
+      await syncWeather();
+      weatherTimer = window.setInterval(() => void syncWeather(), WEATHER_SYNC_MS);
+    };
+
+    const syncWeather = async () => {
+      const { error: fnError } = await client.functions.invoke('weather-sync', { body: {} });
+      if (cancelled) return;
+      if (fnError) reportError(`Weather update failed: ${fnError.message}`);
     };
 
     load().catch((err: unknown) => {
@@ -277,6 +282,7 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
       mounted.current = false;
+      if (weatherTimer !== undefined) window.clearInterval(weatherTimer);
       unsubscribers.forEach((fn) => fn());
     };
   }, [reportError]);
@@ -288,7 +294,7 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
         await upsertEntityRow(table, id, status, data);
       } catch (err) {
         reportError(
-          `Saved locally only: ${err instanceof Error ? err.message : String(err)}. Writes require an authenticated session.`,
+          `Saved locally only: ${err instanceof Error ? err.message : String(err)}.`,
         );
       }
     },

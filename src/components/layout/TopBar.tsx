@@ -14,7 +14,9 @@ import {
   Warning,
 } from '@phosphor-icons/react';
 import type { IconProps } from '@phosphor-icons/react';
+import { SignOut } from '@phosphor-icons/react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { useAuth } from '@/auth/AuthProvider';
 import { useTorontoClock } from '@/hooks/useTorontoClock';
 import type {
   NavRoute,
@@ -198,6 +200,8 @@ export function TopBar({
 
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
 
+          <SignOutButton />
+
           {/* Notification Bell */}
           <div className="relative" ref={notifContainerRef}>
             <button
@@ -279,5 +283,21 @@ export function TopBar({
         </div>
       </div>
     </header>
+  );
+}
+
+function SignOutButton() {
+  const { user, signOut } = useAuth();
+  return (
+    <button
+      type="button"
+      onClick={() => void signOut()}
+      title={user?.email ? `Signed in as ${user.email} — sign out` : 'Sign out'}
+      aria-label="Sign out"
+      className="fg-focus-ring fg-btn-outline inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold sm:h-10 sm:min-w-0"
+    >
+      <SignOut size={15} weight="regular" aria-hidden="true" className="text-emerald-accent" />
+      <span className="hidden xl:inline">Sign out</span>
+    </button>
   );
 }

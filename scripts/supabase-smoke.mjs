@@ -45,22 +45,34 @@ for (const table of TABLES) {
 const denied = await anon.from('incidents').upsert({ id: 'SMOKE-ANON', status: 'Active', data: {} });
 check(Boolean(denied.error), 'anon write to incidents is rejected by RLS');
 
-// Authenticated CRUD round-trip (anonymous session; needs anonymous sign-in enabled).
-const session = createClient(url, key, { auth: { persistSession: false } });
-const { error: signErr } = await session.auth.signInAnonymously();
-if (signErr) {
-  check(false, `anonymous sign-in (${signErr.message}) — enable it in Auth settings to test writes`);
+// Authenticated checks: password login, CRUD as the signed-in user, logout.
+// Credentials come from the environment only (never stored in the repo):
+//   SMOKE_EMAIL=... SMOKE_PASSWORD=... node scripts/supabase-smoke.mjs
+const email = process.env.SMOKE_EMAIL;
+const password = process.env.SMOKE_PASSWORD;
+if (!email || !password) {
+  check(false, 'set SMOKE_EMAIL and SMOKE_PASSWORD to run login/CRUD/logout checks');
 } else {
-  const id = `SMOKE-${Date.now()}`;
-  const payload = { id, title: 'smoke test', status: 'Active' };
-  const ins = await session.from('incidents').upsert({ id, status: 'Active', data: payload });
-  check(!ins.error, `create incident ${id}${ins.error ? `: ${ins.error.message}` : ''}`);
-  const read = await session.from('incidents').select('data').eq('id', id).single();
-  check(!read.error && read.data?.data?.title === 'smoke test', 'read back created incident');
-  const upd = await session.from('incidents').update({ status: 'Contained', data: { ...payload, status: 'Contained' } }).eq('id', id);
-  check(!upd.error, 'update incident status');
-  const del = await session.from('incidents').delete().eq('id', id);
-  check(!del.error, 'delete test incident');
+  const session = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { error: loginErr } = await session.auth.signInWithPassword({ email, password });
+  check(!loginErr, `password login${loginErr ? `: ${loginErr.message}` : ''}`);
+  if (!loginErr) {
+    const id = `SMOKE-${Date.now()}`;
+    const payload = { id, title: 'smoke test', status: 'Active' };
+    const ins = await session.from('incidents').upsert({ id, status: 'Active', data: payload });
+    check(!ins.error, `authenticated create incident ${id}${ins.error ? `: ${ins.error.message}` : ''}`);
+    const read = await session.from('incidents').select('data').eq('id', id).single();
+    check(!read.error && read.data?.data?.title === 'smoke test', 'authenticated read back of created incident');
+    const upd = await session.from('incidents').update({ status: 'Contained', data: { ...payload, status: 'Contained' } }).eq('id', id);
+    check(!upd.error, 'authenticated update incident status');
+    const del = await session.from('incidents').delete().eq('id', id);
+    check(!del.error, 'authenticated delete test incident');
+
+    const { error: outErr } = await session.auth.signOut();
+    check(!outErr, 'logout');
+    const after = await session.from('incidents').upsert({ id: 'SMOKE-AFTER-LOGOUT', status: 'Active', data: {} });
+    check(Boolean(after.error), 'write after logout is rejected');
+  }
 }
 
 console.log(failures.length ? `\n${failures.length} check(s) failed.` : '\nAll checks passed.');
