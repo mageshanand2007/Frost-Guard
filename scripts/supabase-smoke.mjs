@@ -129,19 +129,33 @@ if (!email || !password) {
   if (!loginErr) {
     const id = `SMOKE-${Date.now()}`;
     const payload = { id, title: 'smoke test', status: 'Active' };
+    // Diagnostics: every event the channel delivers, with its arrival time, so a
+    // failure shows whether the socket delivers anything at all or only misses this row.
     let insertSeen = null;
+    const received = [];
     const rt = await subscribe(session, 'incidents', (p) => {
-      if (p.new?.id === id) insertSeen = p;
+      received.push({ at: Date.now(), type: p.eventType, id: p.new?.id ?? p.old?.id });
+      if (p.new?.id === id) insertSeen = { ...p, at: Date.now() };
     });
+    const subscribedAt = Date.now();
     check(rt.status === 'SUBSCRIBED', `authenticated realtime subscription to incidents (${rt.status}${rt.err ? `: ${rt.err.message}` : ''})`);
+    // The insert below runs only after SUBSCRIBED is confirmed above.
 
     try {
       const ins = await withRetry(() => session.from('incidents').upsert({ id, status: 'Active', data: payload }));
       check(!ins.error, `authenticated create incident ${id}${errText(ins.error)}`);
 
-      const deadline = Date.now() + 10000;
+      const insertedAt = Date.now();
+      const deadline = insertedAt + 10000;
       while (!insertSeen && Date.now() < deadline) await sleep(250);
-      check(Boolean(insertSeen), 'realtime delivers the INSERT event for the created incident (within 10s)');
+      const ms = insertSeen ? insertSeen.at - insertedAt : null;
+      check(
+        Boolean(insertSeen),
+        `realtime delivers the INSERT event for the created incident (within 10s; ` +
+          `subscribed ${insertedAt - subscribedAt} ms before insert; ` +
+          `${received.length} event(s) received on the channel, ` +
+          `${insertSeen ? `matched after ${ms} ms` : 'no matching event'})`,
+      );
 
       const read = await withRetry(() => session.from('incidents').select('data').eq('id', id).single());
       check(!read.error && read.data?.data?.title === 'smoke test', `authenticated read back of created incident${errText(read.error)}`);
