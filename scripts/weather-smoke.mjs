@@ -24,7 +24,24 @@ const check = (ok, msg) => {
   if (!ok) failures += 1;
 };
 
-const anonRes = await fetch(fnUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+// Retry network-level failures only (idempotent: the sync upserts by id).
+const isTransient = (text) => /fetch failed|timed? ?out|ECONNRESET|ETIMEDOUT|UND_ERR|Failed to send a request/i.test(text);
+const retry = async (fn, attempts = 3) => {
+  for (let i = 1; ; i++) {
+    try {
+      const res = await fn();
+      const text = `${res?.error?.message ?? ''} ${res?.error?.context ?? ''}`;
+      if (!res?.error || !isTransient(text) || i === attempts) return res;
+    } catch (e) {
+      if (!isTransient(`${e?.message ?? ''} ${e?.cause?.code ?? ''}`) || i === attempts) throw e;
+    }
+    await new Promise((r) => setTimeout(r, 1000 * i));
+  }
+};
+
+const anonRes = await retry(() =>
+  fetch(fnUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }),
+);
 check(anonRes.status === 401, `unauthenticated sync is rejected (HTTP ${anonRes.status})`);
 
 const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -35,7 +52,7 @@ const { error: loginErr } = await client.auth.signInWithPassword({
 check(!loginErr, `sign in${loginErr ? `: ${loginErr.message}` : ''}`);
 if (loginErr) process.exit(1);
 
-const { data: result, error: fnErr } = await client.functions.invoke('weather-sync', { body: {} });
+const { data: result, error: fnErr } = await retry(() => client.functions.invoke('weather-sync', { body: {} }));
 check(!fnErr && result?.ok === true, `signed-in sync${fnErr ? `: ${fnErr.message}` : ` (${result?.location})`}`);
 check(result?.forecastDays === 7, `7-day forecast returned (${result?.forecastDays} days)`);
 

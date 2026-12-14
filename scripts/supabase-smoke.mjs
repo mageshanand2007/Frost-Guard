@@ -32,46 +32,89 @@ const TABLES = [
   'critical_infrastructure', 'warming_centres', 'fleet_positions',
 ];
 
-const anon = createClient(url, key, { auth: { persistSession: false } });
 const failures = [];
 const check = (ok, msg) => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${msg}`);
   if (!ok) failures.push(msg);
 };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-for (const table of TABLES) {
-  const { count, error } = await anon.from(table).select('id', { count: 'exact', head: true });
-  // alerts is an append-only log and is intentionally empty in the seed.
-  const needsRows = table !== 'alerts';
-  check(!error && (!needsRows || (count ?? 0) > 0), `read ${table} (${error ? error.message : `${count} rows`})`);
+// Network-level failures only (never RLS/auth errors, which must not be retried).
+const isTransient = (e) =>
+  /fetch failed|timed? ?out|ECONNRESET|ETIMEDOUT|UND_ERR|socket/i.test(
+    `${e?.message ?? ''} ${e?.details ?? ''} ${e?.cause?.code ?? ''} ${e?.cause?.message ?? ''}`,
+  );
+
+// Retry an idempotent supabase-js call (read, or upsert/update/delete by id)
+// when it fails at the network layer. supabase-js returns { error } rather than throwing.
+async function withRetry(fn, attempts = 3) {
+  let result;
+  for (let i = 1; i <= attempts; i++) {
+    try {
+      result = await fn();
+    } catch (e) {
+      if (!isTransient(e) || i === attempts) throw e;
+      await sleep(1000 * i);
+      continue;
+    }
+    if (!result?.error || !isTransient(result.error) || i === attempts) return result;
+    await sleep(1000 * i);
+  }
+  return result;
 }
 
-// RLS: an anonymous (unauthenticated) write must be rejected.
-const denied = await anon.from('incidents').upsert({ id: 'SMOKE-ANON', status: 'Active', data: {} });
+const errText = (e) => (e ? `: ${e.message}${e.code ? ` [${e.code}]` : ''}` : '');
+
+const anon = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+
+for (const table of TABLES) {
+  const res = await withRetry(() => anon.from(table).select('id', { count: 'exact', head: true }));
+  // alerts is an append-only log and is intentionally empty in the seed.
+  const needsRows = table !== 'alerts';
+  const count = res.count ?? 0;
+  check(!res.error && (!needsRows || count > 0), `read ${table} (${res.error ? res.error.message : `${count} rows`})`);
+}
+
+// RLS: anonymous (unauthenticated) writes must be rejected.
+const denied = await withRetry(() => anon.from('incidents').upsert({ id: 'SMOKE-ANON', status: 'Active', data: {} }));
 check(Boolean(denied.error), 'anon write to incidents is rejected by RLS');
 for (const table of ['weather_current', 'weather_alerts']) {
-  const r = await anon.from(table).upsert({ id: 'SMOKE-ANON', status: 'x', data: {} });
+  const r = await withRetry(() => anon.from(table).upsert({ id: 'SMOKE-ANON', status: 'x', data: {} }));
   check(Boolean(r.error), `anon write to ${table} is rejected by RLS`);
 }
 
-// Realtime helper: subscribe to a table and resolve with the channel status.
-const subscribe = (client, table, onEvent) =>
+// Realtime helper: subscribe and resolve with the final status. Resolves with
+// TIMEOUT after `timeoutMs` so a silent channel can never hang the run.
+// The Realtime WebSocket is slow to open on some networks (5-20s observed), so
+// the window is 30s and a timed-out attempt is retried once on a fresh channel.
+const subscribeOnce = (client, table, onEvent, timeoutMs) =>
   new Promise((resolve) => {
-    const channel = client
+    let channel;
+    const timer = setTimeout(() => {
+      if (channel) client.removeChannel(channel);
+      resolve({ channel: null, status: 'TIMEOUT', err: new Error(`no SUBSCRIBED within ${timeoutMs / 1000}s`) });
+    }, timeoutMs);
+    channel = client
       .channel(`smoke-${table}-${Date.now()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table }, (payload) => onEvent?.(payload))
       .subscribe((status, err) => {
         if (status === 'SUBSCRIBED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          clearTimeout(timer);
           resolve({ channel, status, err });
         }
       });
   });
+const subscribe = async (client, table, onEvent, timeoutMs = 30000) => {
+  let res = await subscribeOnce(client, table, onEvent, timeoutMs);
+  if (res.status !== 'SUBSCRIBED') res = await subscribeOnce(client, table, onEvent, timeoutMs);
+  return res;
+};
+
 const rtAnon = await subscribe(anon, 'weather_current');
 check(rtAnon.status === 'SUBSCRIBED', `anon realtime subscription to weather_current (${rtAnon.status}${rtAnon.err ? `: ${rtAnon.err.message}` : ''})`);
-await anon.removeChannel(rtAnon.channel);
+if (rtAnon.channel) await anon.removeChannel(rtAnon.channel);
 
-// Authenticated checks: password login, CRUD as the signed-in user, logout.
-// Credentials come from the environment only (never stored in the repo):
+// Authenticated checks. Credentials come from the environment only:
 //   SMOKE_EMAIL=... SMOKE_PASSWORD=... node scripts/supabase-smoke.mjs
 const email = process.env.SMOKE_EMAIL;
 const password = process.env.SMOKE_PASSWORD;
@@ -79,8 +122,10 @@ if (!email || !password) {
   check(false, 'set SMOKE_EMAIL and SMOKE_PASSWORD to run login/CRUD/logout checks');
 } else {
   const session = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  // Auth calls are not retried: a retried sign-in could create duplicate sessions.
   const { error: loginErr } = await session.auth.signInWithPassword({ email, password });
-  check(!loginErr, `password login${loginErr ? `: ${loginErr.message}` : ''}`);
+  check(!loginErr, `password login${errText(loginErr)}`);
+
   if (!loginErr) {
     const id = `SMOKE-${Date.now()}`;
     const payload = { id, title: 'smoke test', status: 'Active' };
@@ -89,23 +134,43 @@ if (!email || !password) {
       if (p.new?.id === id) insertSeen = p;
     });
     check(rt.status === 'SUBSCRIBED', `authenticated realtime subscription to incidents (${rt.status}${rt.err ? `: ${rt.err.message}` : ''})`);
-    const ins = await session.from('incidents').upsert({ id, status: 'Active', data: payload });
-    check(!ins.error, `authenticated create incident ${id}${ins.error ? `: ${ins.error.message}` : ''}`);
-    const deadline = Date.now() + 10000;
-    while (!insertSeen && Date.now() < deadline) await new Promise((r) => setTimeout(r, 250));
-    check(Boolean(insertSeen), 'realtime delivers the INSERT event for the created incident (within 10s)');
-    const read = await session.from('incidents').select('data').eq('id', id).single();
-    check(!read.error && read.data?.data?.title === 'smoke test', 'authenticated read back of created incident');
-    const upd = await session.from('incidents').update({ status: 'Contained', data: { ...payload, status: 'Contained' } }).eq('id', id);
-    check(!upd.error, 'authenticated update incident status');
-    const del = await session.from('incidents').delete().eq('id', id);
-    check(!del.error, 'authenticated delete test incident');
-    await session.removeChannel(rt.channel);
+
+    try {
+      const ins = await withRetry(() => session.from('incidents').upsert({ id, status: 'Active', data: payload }));
+      check(!ins.error, `authenticated create incident ${id}${errText(ins.error)}`);
+
+      const deadline = Date.now() + 10000;
+      while (!insertSeen && Date.now() < deadline) await sleep(250);
+      check(Boolean(insertSeen), 'realtime delivers the INSERT event for the created incident (within 10s)');
+
+      const read = await withRetry(() => session.from('incidents').select('data').eq('id', id).single());
+      check(!read.error && read.data?.data?.title === 'smoke test', `authenticated read back of created incident${errText(read.error)}`);
+
+      const upd = await withRetry(() =>
+        session.from('incidents').update({ status: 'Contained', data: { ...payload, status: 'Contained' } }).eq('id', id),
+      );
+      check(!upd.error, `authenticated update incident status${errText(upd.error)}`);
+    } finally {
+      // Always remove the test row, even when an earlier check failed.
+      const del = await withRetry(() => session.from('incidents').delete().eq('id', id));
+      check(!del.error, `authenticated delete test incident${errText(del.error)}`);
+      if (rt.channel) await session.removeChannel(rt.channel);
+    }
+
+    // Remove SMOKE-* rows left by earlier runs (only this prefix; real TOR-* incidents are untouched).
+    const leftover = await withRetry(() => session.from('incidents').delete().like('id', 'SMOKE-%'));
+    check(!leftover.error, `cleanup of leftover SMOKE-* incidents${errText(leftover.error)}`);
 
     const { error: outErr } = await session.auth.signOut();
-    check(!outErr, 'logout');
-    const after = await session.from('incidents').upsert({ id: 'SMOKE-AFTER-LOGOUT', status: 'Active', data: {} });
-    check(Boolean(after.error), 'write after logout is rejected');
+    check(!outErr, `logout${errText(outErr)}`);
+    const { data: afterSession } = await session.auth.getSession();
+    check(!afterSession.session, 'no session remains in the client after logout');
+
+    // Same client after logout: the user's token must no longer be sent, so the
+    // write must be rejected. If it succeeds, the row id is printed for cleanup.
+    const afterId = 'SMOKE-AFTER-LOGOUT';
+    const after = await withRetry(() => session.from('incidents').upsert({ id: afterId, status: 'Active', data: {} }));
+    check(Boolean(after.error), `write after logout is rejected${after.error ? '' : ` (row ${afterId} was written; delete it)`}`);
   }
 }
 
