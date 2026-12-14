@@ -36,7 +36,7 @@ const MODULE_LINKS: { id: OperationsModuleId; label: string }[] = [
 ];
 
 export function AppShell() {
-  const { theme, toggleTheme } = useTheme();
+  const { theme, preference, setPreference } = useTheme();
   const [activeView, setActiveView] = useState<WorkspaceViewId>('dashboard');
   const [activeModule, setActiveModule] =
     useState<OperationsModuleId>('command-overview');
@@ -228,8 +228,8 @@ export function AppShell() {
         onRaiseAlert={() => setRaiseAlertOpen(true)}
         activeView={activeView}
         onSelectView={navigateToView}
-        theme={theme}
-        onToggleTheme={toggleTheme}
+        themePreference={preference}
+        onChangeTheme={setPreference}
         onOpenMobileNav={() => setMobileNavOpen(true)}
         mobileNavTriggerRef={mobileNavTriggerRef}
         incidents={incidents}

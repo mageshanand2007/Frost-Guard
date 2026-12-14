@@ -7,16 +7,17 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
       (function () {
+        // Resolve the saved theme preference before first paint (no flash).
+        // Must match resolveTheme() in src/hooks/useTheme.ts.
+        var theme = 'daylight-field';
         try {
-          var saved = localStorage.getItem('frostguard-theme');
-          if (saved === 'daylight-field' || saved === 'command-dark') {
-            document.documentElement.setAttribute('data-theme', saved);
-          } else {
-            document.documentElement.setAttribute('data-theme', 'daylight-field');
-          }
+          var pref = localStorage.getItem('frostguard-theme-preference');
+          if (pref === 'dark') theme = 'command-dark';
+          else if (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches) theme = 'command-dark';
         } catch (e) {
-          document.documentElement.setAttribute('data-theme', 'daylight-field');
+          // Storage blocked: keep the light default.
         }
+        document.documentElement.setAttribute('data-theme', theme);
       })();
     </script>
   </head>

@@ -173,8 +173,7 @@
    ========================================================================== */
 
 :root,
-[data-theme="daylight-field"],
-[data-theme="command-dark"] {
+[data-theme="daylight-field"] {
   color-scheme: light;
 
   /* Surfaces */
@@ -261,6 +260,86 @@
   --spacing-gutter: var(--space-3);
   --spacing-panel-pad: var(--space-4);
   --spacing-drawer-pad: var(--space-5);
+}
+
+/* Command Dark: a true dark palette with the same semantic names, so every
+   component that consumes these tokens switches with the theme. */
+[data-theme="command-dark"] {
+  color-scheme: dark;
+
+  --color-bg-frame: rgb(11 22 36 / 0.92);
+  --color-bg-canvas: #0B1624;
+  --color-bg-surface: #13233A;
+  --color-bg-surface-solid: #13233A;
+  --color-bg-elevated: #1A2C45;
+  --color-bg-hover: #223A59;
+  --color-bg-selected: rgb(85 184 245 / 0.16);
+
+  --glass-bg: #13233A;
+  --glass-bg-strong: #172A44;
+  --glass-border: #2A4466;
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.04);
+
+  --color-border-subtle: #2A4466;
+  --color-border-strong: #3A5A80;
+
+  --color-text-primary: #E6F2FF;
+  --color-text-secondary: #9DB4CE;
+  --color-text-muted: #8AA3BF;
+  --color-text-heading: #E6F2FF;
+
+  --color-action-primary: #55B8F5;
+  --color-action-primary-hover: #7CCBFF;
+  --color-on-action-primary: #05121F;
+  --color-accent-emerald: #55B8F5;
+  --color-accent-emerald-bg: rgb(85 184 245 / 0.14);
+  --color-accent-emerald-border: #2D5A86;
+  --color-accent-ice: #55B8F5;
+  --color-accent-ice-tint: #1B3A5C;
+  --color-focus-ring: #7CCBFF;
+
+  --fg-gradient-brand: linear-gradient(90deg, #55B8F5 0%, #9ADCFF 100%);
+  --fg-gradient-text: linear-gradient(90deg, #55B8F5 0%, #9ADCFF 100%);
+  --fg-sky: linear-gradient(180deg, #0B1624 0%, #10233A 58%, #0B1624 100%);
+  --fg-sky-glow: radial-gradient(ellipse 60% 45% at 82% 8%, rgb(85 184 245 / 0.14), transparent 70%);
+  --fg-streak: rgb(85 184 245 / 0.14);
+  --fg-skyline-far: #1B3352;
+  --fg-skyline-near: #22406A;
+  --fg-skyline-window: rgb(255 255 255 / 0.5);
+  --fg-pine: #1D3B5C;
+  --fg-snow: #DCEBF8;
+  --fg-snow-shade: #9FB9D3;
+  --fg-lake: linear-gradient(180deg, #14304D 0%, #0E2439 100%);
+  --fg-chip-bg: rgb(19 35 58 / 0.92);
+
+  --color-severity-critical: #FF6B6B;
+  --color-severity-critical-solid: #E5484D;
+  --color-severity-critical-solid-hover: #C93A3F;
+  --color-severity-critical-bg: rgb(229 72 77 / 0.16);
+  --color-severity-critical-border: rgb(229 72 77 / 0.45);
+
+  --color-severity-high: #FFB020;
+  --color-severity-high-solid: #F59E0B;
+  --color-severity-high-bg: rgb(245 158 11 / 0.16);
+  --color-severity-high-border: rgb(245 158 11 / 0.45);
+
+  --color-severity-advisory: #7CCBFF;
+  --color-severity-advisory-solid: #55B8F5;
+  --color-severity-advisory-bg: rgb(85 184 245 / 0.16);
+  --color-severity-advisory-border: rgb(85 184 245 / 0.4);
+
+  --color-status-nominal: #3DD6A0;
+  --color-status-nominal-solid: #2BC48E;
+  --color-status-nominal-bg: rgb(43 196 142 / 0.16);
+  --color-status-nominal-border: rgb(43 196 142 / 0.45);
+
+  --color-status-stale: #9DB4CE;
+  --color-status-stale-solid: #9DB4CE;
+  --color-status-stale-bg: #172A44;
+  --color-status-stale-border: #2A4466;
+
+  --shadow-panel: 0 10px 28px rgb(0 0 0 / 0.35), 0 2px 6px rgb(0 0 0 / 0.25);
+  --shadow-overlay: 0 16px 40px rgb(0 0 0 / 0.5);
 }
 
 /* ==========================================================================
