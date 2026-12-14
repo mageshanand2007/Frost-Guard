@@ -1,11 +1,18 @@
 import {
   Broadcast,
+  RoadHorizon,
   ShieldCheck,
-  Snowflake,
   Stack,
   WarningOctagon,
 } from '@phosphor-icons/react';
 import type { RiskLevel, WorkspaceViewId } from '@/types/shell';
+
+const RISK_PILL: Record<RiskLevel, string> = {
+  Low: 'border-status-nominal-border bg-status-nominal-bg text-status-nominal',
+  Moderate: 'border-sev-high-border bg-sev-high-bg text-sev-high',
+  High: 'border-sev-critical-border bg-sev-critical-bg text-sev-critical',
+  Critical: 'border-sev-critical-solid bg-sev-critical-solid text-white',
+};
 
 interface KpiCardRowProps {
   activeIncidentsCount: number;
@@ -110,7 +117,7 @@ export function KpiCardRow({
           className="fg-glass-card fg-focus-ring group flex items-center gap-3.5 fg-lift rounded-[var(--radius-lg)] px-4 py-3.5 text-left"
         >
           <span className="fg-tile fg-tile-blue h-12 w-12 shrink-0">
-            <Snowflake size={24} weight="fill" aria-hidden="true" />
+            <RoadHorizon size={24} weight="fill" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="truncate text-[12px] font-medium text-ink-secondary">
@@ -141,7 +148,7 @@ export function KpiCardRow({
               <span className="fg-tabular fg-heading text-[26px] leading-8 font-bold tracking-[-0.02em]">
                 {avgRiskIndex}
               </span>
-              <span className="inline-flex items-center rounded-full border border-sev-high-border bg-sev-high-bg px-2 py-0.5 text-[11px] font-semibold text-sev-high">
+              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${RISK_PILL[overallRiskLevel]}`}>
                 {overallRiskLevel}
               </span>
             </div>

@@ -4,8 +4,9 @@ import {
   ArrowRight,
   Bell,
   Broadcast,
-  GlobeHemisphereWest,
+  CalendarBlank,
   FileText,
+  Snowflake,
   House,
   List,
   MapTrifold,
@@ -14,13 +15,12 @@ import {
   Warning,
 } from '@phosphor-icons/react';
 import type { IconProps } from '@phosphor-icons/react';
-import { SignOut } from '@phosphor-icons/react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
-import { useAuth } from '@/auth/AuthProvider';
+import { AccountMenu } from '@/components/layout/AccountMenu';
 import { useTorontoClock } from '@/hooks/useTorontoClock';
+import type { ThemePreference } from '@/hooks/useTheme';
 import type {
   NavRoute,
-  ThemeMode,
   WinterIncident,
   WorkspaceViewId,
 } from '@/types/shell';
@@ -29,8 +29,8 @@ interface TopBarProps {
   routes: NavRoute[];
   activeView: WorkspaceViewId;
   onSelectView: (view: WorkspaceViewId) => void;
-  theme: ThemeMode;
-  onToggleTheme: () => void;
+  themePreference: ThemePreference;
+  onChangeTheme: (preference: ThemePreference) => void;
   onOpenMobileNav: () => void;
   mobileNavTriggerRef?: RefObject<HTMLButtonElement | null>;
   incidents: WinterIncident[];
@@ -50,12 +50,26 @@ const NAV_ICONS: Record<WorkspaceViewId, ComponentType<IconProps>> = {
   reports: FileText,
 };
 
+/** Shorter labels shown in the top bar only (route config is unchanged). */
+const NAV_SHORT_LABELS: Partial<Record<WorkspaceViewId, string>> = {
+  'live-map': 'Map',
+};
+
+/** "19:58:04" -> "07:58 PM" for the date pill. */
+function to12Hour(time: string): string {
+  const [h = '0', m = '00'] = time.split(':');
+  const hour = Number(h);
+  const suffix = hour >= 12 ? 'PM' : 'AM';
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${String(h12).padStart(2, '0')}:${m} ${suffix}`;
+}
+
 export function TopBar({
   routes,
   activeView,
   onSelectView,
-  theme,
-  onToggleTheme,
+  themePreference,
+  onChangeTheme,
   onOpenMobileNav,
   mobileNavTriggerRef,
   incidents,
@@ -64,7 +78,7 @@ export function TopBar({
   onSelectIncident,
   onRaiseAlert,
 }: TopBarProps) {
-  const { time, zone } = useTorontoClock();
+  const { time, zone, dateLabel } = useTorontoClock();
   const [notifOpen, setNotifOpen] = useState(false);
   const notifContainerRef = useRef<HTMLDivElement>(null);
 
@@ -109,32 +123,7 @@ export function TopBar({
             onClick={() => onSelectView('dashboard')}
             className="fg-focus-ring flex shrink-0 items-center gap-2.5 rounded-[var(--radius-sm)] py-1 text-left"
           >
-            <span className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center">
-              <svg viewBox="0 0 40 40" className="absolute inset-0 h-full w-full" aria-hidden="true">
-                <defs>
-                  <linearGradient id="fg-logo-grad" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stopColor="#55B8F5" />
-                    <stop offset="1" stopColor="#168BEB" />
-                  </linearGradient>
-                </defs>
-                <path
-                  d="M20 2 L35.6 11 V29 L20 38 L4.4 29 V11 Z"
-                  fill="url(#fg-logo-grad)"
-                />
-              </svg>
-              <svg
-                viewBox="0 0 24 24"
-                className="relative h-5 w-5"
-                fill="none"
-                stroke="#fff"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" />
-                <path d="M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5M4 10.4l3.4.9-.9 3.4M20 13.6l-3.4-.9.9-3.4" />
-              </svg>
-            </span>
+            <Snowflake size={38} weight="bold" aria-hidden="true" className="shrink-0 text-emerald-accent" />
             <div className="min-w-0">
               <div className="fg-heading truncate text-[16px] leading-5 font-extrabold tracking-[-0.02em]">
                 FrostGuard AI
@@ -161,19 +150,19 @@ export function TopBar({
                 type="button"
                 onClick={() => onSelectView(route.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`fg-focus-ring inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold whitespace-nowrap transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] xl:px-3 xl:text-[13px] min-[1720px]:gap-2 ${
+                className={`fg-focus-ring inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold whitespace-nowrap transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] xl:px-4 xl:text-[14px] ${
                   isActive
-                    ? 'border border-emerald-border bg-surface-solid text-emerald-accent shadow-[0_4px_14px_rgb(14_95_216_/_0.14)]'
-                    : 'border border-transparent text-ink-secondary hover:bg-hover hover:text-ink-primary'
+                    ? 'bg-action text-on-action shadow-[0_6px_16px_rgb(22_139_235_/_0.32)]'
+                    : 'text-ink-primary hover:bg-hover'
                 }`}
               >
                 <Icon
-                  size={15}
-                  weight="regular"
+                  size={17}
+                  weight={isActive ? 'fill' : 'regular'}
                   aria-hidden="true"
-                  className={`hidden min-[1720px]:inline-block ${isActive ? 'text-emerald-accent' : 'text-ink-muted'}`}
+                  className={`hidden xl:inline-block ${isActive ? '' : 'text-ink-secondary'}`}
                 />
-                <span>{route.label}</span>
+                <span>{NAV_SHORT_LABELS[route.id] ?? route.label}</span>
               </button>
             );
           })}
@@ -182,25 +171,18 @@ export function TopBar({
         {/* Right: Location Pill + Clock + Theme + Notifications + Avatar */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <div
-            className="fg-chip hidden items-center gap-2 rounded-full px-2.5 py-1.5 text-[12px] text-ink-secondary md:inline-flex xl:px-3"
-            aria-label="Operating region and Toronto local time"
+            className="fg-chip hidden h-10 items-center gap-2 rounded-full px-3.5 text-[12px] text-ink-primary md:inline-flex"
+            aria-label={`Toronto local time, ${dateLabel}, ${to12Hour(time)} ${zone}`}
+            title={`Toronto (${zone})`}
           >
-            <GlobeHemisphereWest
-              size={16}
-              weight="regular"
-              aria-hidden="true"
-              className="text-emerald-accent"
-            />
-            <span className="hidden font-medium text-ink-primary min-[1720px]:inline">Toronto, ON</span>
-            <span className="hidden h-3 w-px bg-subtle min-[1720px]:inline-block" aria-hidden="true" />
-            <span className="fg-tabular hidden font-mono text-[11px] text-ink-muted xl:inline">
-              {time} {zone}
+            <CalendarBlank size={16} weight="regular" aria-hidden="true" className="text-ink-secondary" />
+            <span className="fg-tabular font-medium whitespace-nowrap">
+              <span className="hidden xl:inline">{dateLabel} · </span>
+              {to12Hour(time)}
             </span>
           </div>
 
-          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-
-          <SignOutButton />
+          <ThemeToggle preference={themePreference} onChange={onChangeTheme} />
 
           {/* Notification Bell */}
           <div className="relative" ref={notifContainerRef}>
@@ -262,42 +244,24 @@ export function TopBar({
             )}
           </div>
 
-          <div
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-strong bg-elevated font-sans text-[12px] font-semibold text-ink-primary"
-            title="Operations Duty Officer (MA)"
-            aria-label="Operator initials MA"
-          >
-            MA
-          </div>
+          <AccountMenu />
 
-          <span aria-hidden="true" className="hidden h-6 w-px bg-strong/60 sm:inline-block" />
-
-          <button
-            type="button"
-            onClick={onRaiseAlert}
-            className="fg-focus-ring fg-btn-primary hidden h-10 items-center gap-2 rounded-full px-4 text-[13px] font-semibold sm:inline-flex"
-          >
-            <span>Raise Alert</span>
-            <ArrowRight size={15} weight="bold" aria-hidden="true" />
-          </button>
+          {/* The dashboard offers Raise Alert in Quick Actions; other pages keep it here. */}
+          {activeView !== 'dashboard' && (
+            <>
+              <span aria-hidden="true" className="hidden h-6 w-px bg-strong/60 sm:inline-block" />
+              <button
+                type="button"
+                onClick={onRaiseAlert}
+                className="fg-focus-ring fg-btn-primary hidden h-10 items-center gap-2 rounded-full px-4 text-[13px] font-semibold sm:inline-flex"
+              >
+                <span>Raise Alert</span>
+                <ArrowRight size={15} weight="bold" aria-hidden="true" />
+              </button>
+            </>
+          )}
         </div>
       </div>
     </header>
-  );
-}
-
-function SignOutButton() {
-  const { user, signOut } = useAuth();
-  return (
-    <button
-      type="button"
-      onClick={() => void signOut()}
-      title={user?.email ? `Signed in as ${user.email} — sign out` : 'Sign out'}
-      aria-label="Sign out"
-      className="fg-focus-ring fg-btn-outline inline-flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold sm:h-10 sm:min-w-0"
-    >
-      <SignOut size={15} weight="regular" aria-hidden="true" className="text-emerald-accent" />
-      <span className="hidden xl:inline">Sign out</span>
-    </button>
   );
 }
