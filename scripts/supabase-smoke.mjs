@@ -157,6 +157,25 @@ if (!email || !password) {
           `${insertSeen ? `matched after ${ms} ms` : 'no matching event'})`,
       );
 
+      // Diagnostic: if the first insert was missed, insert a second row well after
+      // the subscription has settled. A delivered second row points to a readiness
+      // race; no event for either row points to auth, publication or RLS.
+      if (!insertSeen) {
+        const id2 = `${id}-B`;
+        await sleep(3000);
+        const ins2 = await withRetry(() =>
+          session.from('incidents').upsert({ id: id2, status: 'Active', data: { id: id2, title: 'smoke test', status: 'Active' } }),
+        );
+        const d2 = Date.now() + 10000;
+        while (!received.some((e) => e.id === id2) && Date.now() < d2) await sleep(250);
+        const got2 = received.some((e) => e.id === id2);
+        console.log(
+          `INFO  second insert ${id2} after settle: ${ins2.error ? `insert error ${ins2.error.message}` : got2 ? 'event DELIVERED (points to readiness race)' : 'no event (points to auth, publication or RLS)'}`,
+        );
+        const del2 = await withRetry(() => session.from('incidents').delete().eq('id', id2));
+        if (del2.error) console.log(`INFO  cleanup of ${id2} failed: ${del2.error.message}`);
+      }
+
       const read = await withRetry(() => session.from('incidents').select('data').eq('id', id).single());
       check(!read.error && read.data?.data?.title === 'smoke test', `authenticated read back of created incident${errText(read.error)}`);
 
