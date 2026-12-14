@@ -2,7 +2,11 @@
 // Usage: SMOKE_EMAIL=... SMOKE_PASSWORD=... node scripts/weather-smoke.mjs
 // The WeatherAPI key lives only in the Supabase secret WEATHERAPI_KEY.
 import { readFileSync, existsSync } from 'node:fs';
+import dns from 'node:dns';
 import { createClient } from '@supabase/supabase-js';
+
+// Prefer IPv4: Node's fetch tries IPv6 first and stalls on networks with broken IPv6.
+dns.setDefaultResultOrder('ipv4first');
 
 const env = {};
 if (existsSync('.env.local')) {
