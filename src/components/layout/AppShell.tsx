@@ -129,15 +129,21 @@ export function AppShell() {
       lng: -79.4035,
     };
     void ops.saveRecord('incidents', newInc);
-    void ops.saveRecord('alerts', {
-      id: `ALR-${newInc.id}`,
-      createdAt: new Date().toISOString(),
-      title: newInc.title,
-      corridor: newInc.corridor,
-      riskLevel: newInc.riskLevel,
-      channel: 'Internal',
-      incidentId: newInc.id,
-    });
+    void ops
+      .raiseAlert({
+        id: `ALR-${newInc.id}`,
+        title: newInc.title,
+        corridor: newInc.corridor,
+        riskLevel: newInc.riskLevel,
+        channel: 'Internal',
+        incidentId: newInc.id,
+      })
+      .then((result) => {
+        // The incident is always logged. Only the alert can be a duplicate or fail.
+        if (!result.ok) {
+          setStatusNotice(`Incident ${newInc.id} logged. Alert not added: ${result.message ?? 'unknown error'}.`);
+        }
+      });
     setUnreadCount((c) => c + 1);
     if (draft.riskLevel === 'Critical' || draft.riskLevel === 'High') {
       void ops.saveWeather({ ...weather, riskLevel: draft.riskLevel });

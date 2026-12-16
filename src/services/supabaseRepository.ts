@@ -23,7 +23,8 @@ export type EntityTable =
   | 'critical_infrastructure'
   | 'warming_centres'
   | 'fleet_positions'
-  | 'fleet_position_history';
+  | 'fleet_position_history'
+  | 'weather_alerts';
 
 function requireClient() {
   if (!supabase) throw new Error('Supabase is not configured (VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).');
@@ -69,6 +70,27 @@ export async function upsertEntityRows<T>(table: EntityTable, rows: EntityWrite<
   if (rows.length === 0) return;
   const { error } = await requireClient().from(table).upsert(rows, { onConflict: 'id' });
   if (error) throw new Error(`${table}: ${error.message}`, { cause: error });
+}
+
+/**
+ * Status change that applies only while the row still has `expectedStatus`.
+ * Returns false when no row matched, which means another operator changed it first.
+ */
+export async function updateEntityRowIfStatus<T>(
+  table: EntityTable,
+  id: string,
+  expectedStatus: string,
+  status: string,
+  data: T,
+): Promise<boolean> {
+  const { data: rows, error } = await requireClient()
+    .from(table)
+    .update({ status, data })
+    .eq('id', id)
+    .eq('status', expectedStatus)
+    .select('id');
+  if (error) throw new Error(`${table}: ${error.message}`, { cause: error });
+  return (rows ?? []).length > 0;
 }
 
 export async function deleteEntityRows(table: EntityTable, ids: string[]): Promise<void> {

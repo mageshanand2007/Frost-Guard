@@ -11,6 +11,7 @@ import {
 import { CorridorMonitoringWorkspace } from '@/components/corridor/CorridorMonitoringWorkspace';
 import { RiskForecastCard } from '@/components/dashboard/RiskForecastCard';
 import { FleetManagementWorkspace } from '@/components/fleet/FleetManagementWorkspace';
+import { OperationalAlertsPanel } from '@/components/alerts/OperationalAlertsPanel';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import type {
   FleetUnit,
@@ -279,6 +280,8 @@ export function OperationsSubViews({
     });
 
     return (
+      <div className="flex flex-col gap-4">
+      <OperationalAlertsPanel />
       <section className="fg-glass-card rounded-[var(--radius-lg)] p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -378,6 +381,7 @@ export function OperationsSubViews({
           </table>
         </div>
       </section>
+      </div>
     );
   }
 

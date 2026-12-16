@@ -26,10 +26,19 @@ import {
 } from '@/data/torontoOperations';
 import { supabase, SUPABASE_CONFIGURED } from '@/lib/supabase';
 import {
+  alertDedupeKey,
+  buildAlertRecord,
+  findLiveDuplicate,
+  planAlertTransition,
+  type AlertTransition,
+  type NewAlertInput,
+} from '@/services/alertService';
+import {
   deleteEntityRows,
   fetchEntityRows,
   insertEntityRows,
   subscribeToTable,
+  updateEntityRowIfStatus,
   upsertEntityRow,
   upsertEntityRows,
   type EntityTable,
@@ -45,6 +54,7 @@ import type {
 } from '@/types/corridor';
 import type {
   AlertRecord,
+  WeatherAlertRecord,
   FleetUnit,
   ForecastPoint,
   SensorNode,
@@ -68,6 +78,7 @@ interface CollectionTypes {
   infrastructure: CriticalInfrastructure;
   warmingCentres: WarmingCentre;
   fleetPositions: FleetPosition;
+  weatherAlerts: WeatherAlertRecord;
 }
 
 export type CollectionKey = keyof CollectionTypes;
@@ -83,7 +94,7 @@ interface CollectionSpec<K extends CollectionKey> {
 const SPECS: { [K in CollectionKey]: CollectionSpec<K> } = {
   incidents: { table: 'incidents', key: (i) => i.id, status: (i) => i.status },
   fleetUnits: { table: 'fleet_units', key: (u) => u.id, status: (u) => u.status },
-  alerts: { table: 'alerts', key: (a) => a.id, status: () => null },
+  alerts: { table: 'alerts', key: (a) => a.id, status: (a) => a.status },
   forecast: {
     table: 'forecast_points',
     key: (p) => `h${p.hourOffset}`,
@@ -99,6 +110,7 @@ const SPECS: { [K in CollectionKey]: CollectionSpec<K> } = {
   infrastructure: { table: 'critical_infrastructure', key: (x) => x.id, status: () => null },
   warmingCentres: { table: 'warming_centres', key: (x) => x.id, status: () => null },
   fleetPositions: { table: 'fleet_positions', key: (x) => x.unitId, status: () => null },
+  weatherAlerts: { table: 'weather_alerts', key: (a) => a.id, status: (a) => a.severity },
 };
 
 const TABLE_TO_KEY = Object.fromEntries(
@@ -121,6 +133,7 @@ export interface OperationalState {
   infrastructure: CriticalInfrastructure[];
   warmingCentres: WarmingCentre[];
   fleetPositions: FleetPosition[];
+  weatherAlerts: WeatherAlertRecord[];
 }
 
 const SEED_STATE: OperationalState = {
@@ -138,6 +151,7 @@ const SEED_STATE: OperationalState = {
   infrastructure: CRITICAL_INFRASTRUCTURE,
   warmingCentres: WARMING_CENTRES,
   fleetPositions: INITIAL_FLEET_POSITIONS,
+  weatherAlerts: [],
 };
 
 const STATE_KEY_BY_COLLECTION: Record<CollectionKey, keyof OperationalState> = {
@@ -154,6 +168,7 @@ const STATE_KEY_BY_COLLECTION: Record<CollectionKey, keyof OperationalState> = {
   infrastructure: 'infrastructure',
   warmingCentres: 'warmingCentres',
   fleetPositions: 'fleetPositions',
+  weatherAlerts: 'weatherAlerts',
 };
 
 export type DataSource = 'supabase' | 'seed';
@@ -189,7 +204,13 @@ const REALTIME_TABLES: EntityTable[] = [
   'fleet_vehicles',
   'fleet_routes',
   'fleet_positions',
+  'weather_alerts',
 ];
+
+/** Result of raising an alert. A duplicate is not an error; it names the live alert that already exists. */
+export interface RaiseAlertResult extends PersistResult {
+  duplicateOf: string | null;
+}
 
 export interface OperationalDataContextValue extends OperationalState {
   /** 'supabase' once rows have been loaded from the project, otherwise 'seed'. */
@@ -206,6 +227,10 @@ export interface OperationalDataContextValue extends OperationalState {
   saveRecord: <K extends CollectionKey>(key: K, item: CollectionTypes[K]) => Promise<PersistResult>;
   /** Update local state only, without a write. Used for simulated GPS ticks that are persisted in batches. */
   patchLocal: <K extends CollectionKey>(key: K, items: CollectionTypes[K][]) => void;
+  /** Log an operational alert, unless a live alert with the same corridor and title already exists. */
+  raiseAlert: (input: NewAlertInput) => Promise<RaiseAlertResult>;
+  /** Move an alert along its lifecycle (Open -> Acknowledged -> Resolved). Conditional on the stored status. */
+  transitionAlert: (id: string, to: AlertTransition) => Promise<PersistResult>;
   /** Append movement history rows. Insert-only: history is never updated or deleted. */
   appendPositionHistory: (entries: FleetPositionHistoryEntry[]) => Promise<PersistResult>;
   saveWeather: (weather: WeatherSummary) => Promise<void>;
@@ -313,6 +338,9 @@ function toWrites(spec: CollectionSpec<CollectionKey>, items: unknown[]): Entity
 /** Turns raw database errors into messages an operator can act on. */
 function describeWriteError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
+  if (/alerts_open_dedupe_uidx/.test(raw)) return 'an open alert for this corridor and title already exists';
+  const transition = raw.match(/invalid alert transition [^\n]*/);
+  if (transition) return transition[0];
   if (/duplicate key|already exists/i.test(raw)) return 'that ID already exists, please retry';
   if (/row-level security|42501/i.test(raw)) return 'not permitted, sign in again and retry';
   return raw;
@@ -503,6 +531,63 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const raiseAlert = useCallback(
+    async (input: NewAlertInput): Promise<RaiseAlertResult> => {
+      // Fast path: a friendly duplicate message from local state. The unique index is the guarantee.
+      const key = alertDedupeKey(input.corridor, input.title);
+      const existing = findLiveDuplicate(stateRef.current.alerts, key);
+      if (existing) {
+        return {
+          ok: false,
+          persisted: false,
+          duplicateOf: existing.id,
+          message: `An open alert for ${existing.corridor} already exists (${existing.id}).`,
+        };
+      }
+      const record = buildAlertRecord(input, new Date().toISOString());
+      // A race with another operator surfaces here as the database duplicate message.
+      const result = await saveBatch([{ key: 'alerts', insert: [record] }]);
+      return { ...result, duplicateOf: null };
+    },
+    [saveBatch],
+  );
+
+  const transitionAlert = useCallback(
+    async (id: string, to: AlertTransition): Promise<PersistResult> => {
+      const current = stateRef.current.alerts.find((alert) => alert.id === id);
+      if (!current) {
+        return { ok: false, persisted: false, message: `${id} was not found. The list may be out of date.` };
+      }
+      const plan = planAlertTransition(current, to, new Date().toISOString());
+      if (!plan.ok) return { ok: false, persisted: false, message: plan.error };
+
+      commit((prev) => applyChanges(prev, [{ key: 'alerts', upsert: [plan.next] }]));
+      if (!supabase) return { ok: true, persisted: false, message: null };
+
+      const revert = () =>
+        commit((prev) => applyChanges(prev, [{ key: 'alerts', upsert: [current] }]));
+      try {
+        // Conditional on the stored status: a stale view cannot overwrite a newer change.
+        const applied = await updateEntityRowIfStatus('alerts', id, current.status, plan.next.status, plan.next);
+        if (!applied) {
+          revert();
+          void reloadTables(['alerts']);
+          return {
+            ok: false,
+            persisted: false,
+            message: `${id} was changed by another operator. The list has been refreshed.`,
+          };
+        }
+        return { ok: true, persisted: true, message: null };
+      } catch (err) {
+        revert();
+        void reloadTables(['alerts']);
+        return { ok: false, persisted: false, message: describeWriteError(err) };
+      }
+    },
+    [commit, reloadTables],
+  );
+
   const saveWeather = useCallback(
     async (weather: WeatherSummary) => {
       commit((prev) => ({ ...prev, weather }));
@@ -530,6 +615,8 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
       saveRecord,
       patchLocal,
       appendPositionHistory,
+      raiseAlert,
+      transitionAlert,
       saveWeather,
       saveForecast,
     }),
@@ -543,6 +630,8 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
       saveRecord,
       patchLocal,
       appendPositionHistory,
+      raiseAlert,
+      transitionAlert,
       saveWeather,
       saveForecast,
     ],
