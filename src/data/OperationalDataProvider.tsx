@@ -26,12 +26,16 @@ import {
 } from '@/data/torontoOperations';
 import { supabase, SUPABASE_CONFIGURED } from '@/lib/supabase';
 import {
+  deleteEntityRows,
   fetchEntityRows,
+  insertEntityRows,
   subscribeToTable,
   upsertEntityRow,
+  upsertEntityRows,
   type EntityTable,
+  type EntityWrite,
 } from '@/services/supabaseRepository';
-import type { FleetRoute, FleetVehicle } from '@/types/fleet';
+import type { FleetPositionHistoryEntry, FleetRoute, FleetVehicle } from '@/types/fleet';
 import type {
   CriticalInfrastructure,
   FleetPosition,
@@ -154,15 +158,56 @@ const STATE_KEY_BY_COLLECTION: Record<CollectionKey, keyof OperationalState> = {
 
 export type DataSource = 'supabase' | 'seed';
 
+/** Outcome of a write. `persisted` is false in seed mode, where changes stay in memory only. */
+export interface PersistResult {
+  ok: boolean;
+  persisted: boolean;
+  message: string | null;
+}
+
+/** One batch entry for a single collection. Rows are applied locally first, then written. */
+export interface RecordChange<K extends CollectionKey = CollectionKey> {
+  key: K;
+  /** New rows. The write fails if an id already exists, so concurrent creates cannot overwrite each other. */
+  insert?: CollectionTypes[K][];
+  /** Rows inserted or replaced by id. */
+  upsert?: CollectionTypes[K][];
+  /** Ids to delete. */
+  remove?: string[];
+}
+
 const WEATHER_SYNC_MS = 15 * 60 * 1000;
+
+const REALTIME_TABLES: EntityTable[] = [
+  'weather_current',
+  'forecast_points',
+  'system_status',
+  'incidents',
+  'fleet_units',
+  'rwis_sensors',
+  'alerts',
+  'fleet_vehicles',
+  'fleet_routes',
+  'fleet_positions',
+];
 
 export interface OperationalDataContextValue extends OperationalState {
   /** 'supabase' once rows have been loaded from the project, otherwise 'seed'. */
   source: DataSource;
+  /** True until the first load from Supabase has finished (always false in seed mode). */
+  loading: boolean;
   /** Latest load/write/realtime problem, or null. */
   error: string | null;
-  /** Local optimistic update followed by a database upsert. */
-  saveRecord: <K extends CollectionKey>(key: K, item: CollectionTypes[K]) => Promise<void>;
+  /** The newest committed state, readable synchronously (for computing the next change). */
+  readLatest: () => OperationalState;
+  /** Apply a batch locally, then write it. Rolls back the batch's records if the write fails. */
+  saveBatch: (changes: RecordChange[]) => Promise<PersistResult>;
+  /** Single-record upsert with the same optimistic and rollback behaviour as saveBatch. */
+  saveRecord: <K extends CollectionKey>(key: K, item: CollectionTypes[K]) => Promise<PersistResult>;
+  /** Update local state only, without a write. Used for simulated GPS ticks that are persisted in batches. */
+  patchLocal: <K extends CollectionKey>(key: K, items: CollectionTypes[K][]) => void;
+  /** Append movement history rows. Insert-only: history is never updated or deleted. */
+  appendPositionHistory: (entries: FleetPositionHistoryEntry[]) => Promise<PersistResult>;
   saveWeather: (weather: WeatherSummary) => Promise<void>;
   /** Replace the whole 72h forecast (one upsert per point). */
   saveForecast: (points: ForecastPoint[]) => Promise<void>;
@@ -185,17 +230,140 @@ function withRecord<K extends CollectionKey>(
   return sort ? [...next].sort(sort) : next;
 }
 
+/** Replace one table's rows in state with a fetched result. */
+function withFetched(prev: OperationalState, target: CollectionKey | 'weather', value: unknown): OperationalState {
+  if (target === 'weather') {
+    return value ? { ...prev, weather: value as WeatherSummary } : prev;
+  }
+  const spec = SPECS[target] as CollectionSpec<CollectionKey>;
+  const list = value as unknown[];
+  const sort = spec.sort as ((a: unknown, b: unknown) => number) | undefined;
+  return { ...prev, [STATE_KEY_BY_COLLECTION[target]]: sort ? [...list].sort(sort) : list };
+}
+
+/** Apply a batch to state in memory (inserts, upserts, then removals). */
+function applyChanges(state: OperationalState, changes: RecordChange[]): OperationalState {
+  let next = state;
+  for (const change of changes) {
+    const spec = SPECS[change.key] as CollectionSpec<CollectionKey>;
+    const stateKey = STATE_KEY_BY_COLLECTION[change.key];
+    let list = next[stateKey] as unknown[];
+    if (change.remove && change.remove.length > 0) {
+      const gone = new Set(change.remove);
+      list = list.filter((x) => !gone.has(spec.key(x as never)));
+    }
+    for (const item of [...(change.insert ?? []), ...(change.upsert ?? [])]) {
+      list = withRecord(list as never[], change.key, item as never);
+    }
+    next = { ...next, [stateKey]: list };
+  }
+  return next;
+}
+
+interface UndoEntry {
+  key: CollectionKey;
+  id: string;
+  /** The record as it was before the batch, or null if it did not exist. */
+  prev: unknown | null;
+}
+
+/** Snapshot every affected record so a failed write can be reverted record by record. */
+function captureUndo(state: OperationalState, changes: RecordChange[]): UndoEntry[] {
+  const undo: UndoEntry[] = [];
+  for (const change of changes) {
+    const spec = SPECS[change.key] as CollectionSpec<CollectionKey>;
+    const list = state[STATE_KEY_BY_COLLECTION[change.key]] as unknown[];
+    const written = [...(change.insert ?? []), ...(change.upsert ?? [])].map((item) =>
+      spec.key(item as never),
+    );
+    const ids = [...written, ...(change.remove ?? [])];
+    for (const id of ids) {
+      undo.push({
+        key: change.key,
+        id,
+        prev: list.find((x) => spec.key(x as never) === id) ?? null,
+      });
+    }
+  }
+  return undo;
+}
+
+function revertChanges(state: OperationalState, undo: UndoEntry[]): OperationalState {
+  let next = state;
+  for (const entry of [...undo].reverse()) {
+    const spec = SPECS[entry.key] as CollectionSpec<CollectionKey>;
+    const stateKey = STATE_KEY_BY_COLLECTION[entry.key];
+    const list = (next[stateKey] as unknown[]).filter((x) => spec.key(x as never) !== entry.id);
+    const restored = entry.prev
+      ? withRecord(list as never[], entry.key, entry.prev as never)
+      : list;
+    next = { ...next, [stateKey]: restored };
+  }
+  return next;
+}
+
+function toWrites(spec: CollectionSpec<CollectionKey>, items: unknown[]): EntityWrite<unknown>[] {
+  return items.map((item) => ({
+    id: spec.key(item as never),
+    status: spec.status(item as never),
+    data: item,
+  }));
+}
+
+/** Turns raw database errors into messages an operator can act on. */
+function describeWriteError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  if (/duplicate key|already exists/i.test(raw)) return 'that ID already exists, please retry';
+  if (/row-level security|42501/i.test(raw)) return 'not permitted, sign in again and retry';
+  return raw;
+}
+
 export function OperationalDataProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<OperationalState>(SEED_STATE);
+  const stateRef = useRef<OperationalState>(SEED_STATE);
   const [source, setSource] = useState<DataSource>('seed');
+  const [loading, setLoading] = useState<boolean>(SUPABASE_CONFIGURED);
   const [error, setError] = useState<string | null>(
     SUPABASE_CONFIGURED ? null : 'Offline seed data: Supabase environment variables are not set.',
   );
   const mounted = useRef(true);
 
+  // Every state change goes through commit, which updates the ref synchronously.
+  // readLatest() and rollbacks therefore see the newest state even before React re-renders.
+  const commit = useCallback((updater: (prev: OperationalState) => OperationalState) => {
+    const next = updater(stateRef.current);
+    stateRef.current = next;
+    setState(next);
+  }, []);
+
+  const readLatest = useCallback(() => stateRef.current, []);
+
   const reportError = useCallback((message: string) => {
     if (mounted.current) setError(message);
   }, []);
+
+  const fetchTable = useCallback(async (table: EntityTable) => {
+    const target = TABLE_TO_KEY[table];
+    if (target === 'weather') {
+      const rows = await fetchEntityRows<WeatherSummary>(table);
+      return { target, value: rows[0] ?? null };
+    }
+    const rows = await fetchEntityRows<CollectionTypes[CollectionKey]>(table);
+    return { target, value: rows };
+  }, []);
+
+  /** Re-read tables from the database, replacing local rows with the stored truth. */
+  const reloadTables = useCallback(
+    async (tables: EntityTable[]) => {
+      await Promise.allSettled(
+        [...new Set(tables)].map(async (table) => {
+          const { target, value } = await fetchTable(table);
+          commit((prev) => withFetched(prev, target, value));
+        }),
+      );
+    },
+    [commit, fetchTable],
+  );
 
   // Initial load + realtime subscriptions (skipped when not configured).
   useEffect(() => {
@@ -209,55 +377,30 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
 
     const load = async () => {
       const tables = Object.keys(TABLE_TO_KEY) as EntityTable[];
-      const results = await Promise.allSettled(
-        tables.map(async (table) => {
-          const target = TABLE_TO_KEY[table];
-          if (target === 'weather') {
-            const rows = await fetchEntityRows<WeatherSummary>(table);
-            return { target, value: rows[0] ?? null };
-          }
-          const rows = await fetchEntityRows<CollectionTypes[CollectionKey]>(table);
-          return { target, value: rows };
-        }),
-      );
+      const results = await Promise.allSettled(tables.map(fetchTable));
       if (cancelled) return;
 
-      const failures: string[] = [];
-      setState((prev) => {
-        const next: OperationalState = { ...prev };
-        results.forEach((result) => {
-          if (result.status === 'rejected') {
-            failures.push(result.reason instanceof Error ? result.reason.message : String(result.reason));
-            return;
-          }
-          const { target, value } = result.value;
-          if (target === 'weather') {
-            if (value) next.weather = value as WeatherSummary;
-          } else {
-            const spec = SPECS[target];
-            const list = value as CollectionTypes[typeof target][];
-            const sort = spec.sort as ((a: unknown, b: unknown) => number) | undefined;
-            const sorted = sort ? [...list].sort(sort) : list;
-            (next as unknown as Record<string, unknown>)[STATE_KEY_BY_COLLECTION[target]] = sorted;
-          }
-        });
-        return next;
-      });
+      const failures = results
+        .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
+        .map((r) => (r.reason instanceof Error ? r.reason.message : String(r.reason)));
+      commit((prev) =>
+        results.reduce<OperationalState>((acc, result) => {
+          if (result.status === 'rejected') return acc;
+          return withFetched(acc, result.value.target, result.value.value);
+        }, prev),
+      );
       setSource(failures.length === results.length ? 'seed' : 'supabase');
-      if (failures.length > 0) {
-        setError(`Some tables could not be loaded; showing seed data for them. ${failures[0]}`);
-      } else {
-        setError(null);
-      }
+      setError(
+        failures.length > 0
+          ? `Some tables could not be loaded; showing seed data for them. ${failures[0]}`
+          : null,
+      );
+      setLoading(false);
 
-      const realtimeTables = [
-        'weather_current', 'forecast_points', 'system_status', 'incidents',
-        'fleet_units', 'rwis_sensors', 'alerts', 'fleet_vehicles', 'fleet_routes',
-      ] as EntityTable[];
-      realtimeTables.forEach((table) => {
+      REALTIME_TABLES.forEach((table) => {
         unsubscribers.push(
           subscribeToTable(table, (change) => {
-            setState((prev) => applyRealtime(prev, table, change));
+            commit((prev) => applyRealtime(prev, table, change));
           }),
         );
       });
@@ -275,9 +418,13 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
       if (fnError) reportError(`Weather update failed: ${fnError.message}`);
     };
 
-    load().catch((err: unknown) => {
-      reportError(`Database unavailable, showing seed data: ${err instanceof Error ? err.message : String(err)}`);
-    });
+    load()
+      .catch((err: unknown) => {
+        reportError(`Database unavailable, showing seed data: ${err instanceof Error ? err.message : String(err)}`);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
     return () => {
       cancelled = true;
@@ -285,7 +432,7 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
       if (weatherTimer !== undefined) window.clearInterval(weatherTimer);
       unsubscribers.forEach((fn) => fn());
     };
-  }, [reportError]);
+  }, [commit, fetchTable, reportError]);
 
   const persist = useCallback(
     async (table: EntityTable, id: string, status: string | null, data: unknown) => {
@@ -293,46 +440,112 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
       try {
         await upsertEntityRow(table, id, status, data);
       } catch (err) {
-        reportError(
-          `Saved locally only: ${err instanceof Error ? err.message : String(err)}.`,
-        );
+        reportError(`Saved locally only: ${describeWriteError(err)}.`);
       }
     },
     [reportError],
   );
 
-  const saveRecord = useCallback(
-    async <K extends CollectionKey>(key: K, item: CollectionTypes[K]) => {
-      const spec = SPECS[key];
-      const stateKey = STATE_KEY_BY_COLLECTION[key];
-      setState((prev) => ({
-        ...prev,
-        [stateKey]: withRecord(prev[stateKey] as CollectionTypes[K][], key, item),
-      }));
-      await persist(spec.table, spec.key(item), spec.status(item), item);
+  const saveBatch = useCallback(
+    async (changes: RecordChange[]): Promise<PersistResult> => {
+      if (changes.length === 0) return { ok: true, persisted: false, message: null };
+      const undo = captureUndo(stateRef.current, changes);
+      commit((prev) => applyChanges(prev, changes));
+      if (!supabase) return { ok: true, persisted: false, message: null };
+
+      try {
+        for (const change of changes) {
+          const spec = SPECS[change.key] as CollectionSpec<CollectionKey>;
+          await insertEntityRows(spec.table, toWrites(spec, change.insert ?? []));
+          await upsertEntityRows(spec.table, toWrites(spec, change.upsert ?? []));
+          await deleteEntityRows(spec.table, change.remove ?? []);
+        }
+        return { ok: true, persisted: true, message: null };
+      } catch (err) {
+        const message = describeWriteError(err);
+        commit((prev) => revertChanges(prev, undo));
+        // A multi-table batch can partly succeed; re-reading makes local state match the database.
+        void reloadTables(changes.map((change) => SPECS[change.key].table));
+        return { ok: false, persisted: false, message };
+      }
     },
-    [persist],
+    [commit, reloadTables],
+  );
+
+  const saveRecord = useCallback(
+    <K extends CollectionKey>(key: K, item: CollectionTypes[K]) =>
+      saveBatch([{ key, upsert: [item] } as RecordChange]),
+    [saveBatch],
+  );
+
+  const patchLocal = useCallback(
+    <K extends CollectionKey>(key: K, items: CollectionTypes[K][]) => {
+      if (items.length === 0) return;
+      commit((prev) => applyChanges(prev, [{ key, upsert: items } as RecordChange]));
+    },
+    [commit],
+  );
+
+  const appendPositionHistory = useCallback(
+    async (entries: FleetPositionHistoryEntry[]): Promise<PersistResult> => {
+      if (!supabase || entries.length === 0) return { ok: true, persisted: false, message: null };
+      try {
+        // Insert, not upsert: the history table has no update policy, so an upsert would be rejected.
+        await insertEntityRows(
+          'fleet_position_history',
+          entries.map((entry) => ({ id: entry.id, status: null, data: entry })),
+        );
+        return { ok: true, persisted: true, message: null };
+      } catch (err) {
+        return { ok: false, persisted: false, message: describeWriteError(err) };
+      }
+    },
+    [],
   );
 
   const saveWeather = useCallback(
     async (weather: WeatherSummary) => {
-      setState((prev) => ({ ...prev, weather }));
+      commit((prev) => ({ ...prev, weather }));
       await persist('weather_current', 'toronto', null, weather);
     },
-    [persist],
+    [commit, persist],
   );
 
   const saveForecast = useCallback(
     async (points: ForecastPoint[]) => {
-      setState((prev) => ({ ...prev, forecast: points }));
+      commit((prev) => ({ ...prev, forecast: points }));
       await Promise.all(points.map((p) => persist('forecast_points', `h${p.hourOffset}`, null, p)));
     },
-    [persist],
+    [commit, persist],
   );
 
   const value = useMemo<OperationalDataContextValue>(
-    () => ({ ...state, source, error, saveRecord, saveWeather, saveForecast }),
-    [state, source, error, saveRecord, saveWeather, saveForecast],
+    () => ({
+      ...state,
+      source,
+      loading,
+      error,
+      readLatest,
+      saveBatch,
+      saveRecord,
+      patchLocal,
+      appendPositionHistory,
+      saveWeather,
+      saveForecast,
+    }),
+    [
+      state,
+      source,
+      loading,
+      error,
+      readLatest,
+      saveBatch,
+      saveRecord,
+      patchLocal,
+      appendPositionHistory,
+      saveWeather,
+      saveForecast,
+    ],
   );
 
   return (

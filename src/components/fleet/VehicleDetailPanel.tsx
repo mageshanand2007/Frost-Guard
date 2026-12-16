@@ -9,9 +9,11 @@ import {
   Gauge,
   MapPin,
   Path,
+  PencilSimple,
   Play,
   ShieldCheck,
   Snowflake,
+  Trash,
   Truck,
   User,
   Warning,
@@ -35,6 +37,10 @@ interface VehicleDetailPanelProps {
   onCompleteRoute: (routeId: string) => void;
   onScheduleService: (vehicleId: string) => void;
   onCompleteService: (vehicleId: string) => void;
+  /** Opens the edit form for this unit. Omit to hide the action. */
+  onEdit?: (vehicle: FleetVehicle) => void;
+  /** Removes this unit from the shared roster. Omit to hide the action. */
+  onDelete?: (vehicleId: string) => void;
 }
 
 function MetricCard({
@@ -83,6 +89,8 @@ export function VehicleDetailPanel({
   onCompleteRoute,
   onScheduleService,
   onCompleteService,
+  onEdit,
+  onDelete,
 }: VehicleDetailPanelProps) {
   const [routeChoice, setRouteChoice] = useState('');
 
@@ -171,7 +179,7 @@ export function VehicleDetailPanel({
           <span>Simulated AVL feed</span>
         </div>
         <div className="mt-0.5 text-ink-secondary">
-          GPS position, speed and consumption values are locally simulated. Last
+          GPS position, speed and consumption values are simulated and saved to Supabase. Last
           ping {vehicle.telemetry.lastPingEst}. Real GPS/backend integration point:
           telemetry service.
         </div>
@@ -372,6 +380,26 @@ export function VehicleDetailPanel({
             >
               <CheckCircle size={12} aria-hidden="true" />
               <span>Log Service Complete</span>
+            </button>
+          )}
+          {onEdit && (
+            <button
+              type="button"
+              onClick={() => onEdit(vehicle)}
+              className="fg-focus-ring inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-strong bg-surface-solid px-3 text-[11px] font-medium text-ink-primary hover:bg-hover"
+            >
+              <PencilSimple size={12} aria-hidden="true" />
+              <span>Edit Unit</span>
+            </button>
+          )}
+          {onDelete && vehicle.status !== 'Active' && (
+            <button
+              type="button"
+              onClick={() => onDelete(vehicle.id)}
+              className="fg-focus-ring inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-sev-critical-border bg-surface-solid px-3 text-[11px] font-medium text-sev-critical hover:bg-hover"
+            >
+              <Trash size={12} aria-hidden="true" />
+              <span>Remove Unit</span>
             </button>
           )}
           {vehicle.type === 'Snowplow' && (

@@ -3,11 +3,13 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "FrostGuard AI — Toronto Winter Emergency Response Platform",
+  "description": "FrostGuard AI \u2014 Toronto Winter Emergency Response Platform",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:fleet-logic": "esbuild scripts/fleet-logic.test.ts --bundle --platform=node --format=esm --tsconfig=tsconfig.app.json --log-level=warning --outfile=node_modules/.cache/fleet-logic.test.mjs && node node_modules/.cache/fleet-logic.test.mjs",
+    "test:fleet-db": "node scripts/fleet-smoke.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.7",

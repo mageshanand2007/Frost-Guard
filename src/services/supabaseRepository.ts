@@ -22,7 +22,8 @@ export type EntityTable =
   | 'risk_zones'
   | 'critical_infrastructure'
   | 'warming_centres'
-  | 'fleet_positions';
+  | 'fleet_positions'
+  | 'fleet_position_history';
 
 function requireClient() {
   if (!supabase) throw new Error('Supabase is not configured (VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY).');
@@ -48,6 +49,32 @@ export async function upsertEntityRow<T>(
     .from(table)
     .upsert({ id, status, data }, { onConflict: 'id' });
   if (error) throw new Error(`${table}: ${error.message}`);
+}
+
+export interface EntityWrite<T = unknown> {
+  id: string;
+  status: string | null;
+  data: T;
+}
+
+/** Bulk insert. Fails on a duplicate id, so concurrent creates cannot overwrite each other. */
+export async function insertEntityRows<T>(table: EntityTable, rows: EntityWrite<T>[]): Promise<void> {
+  if (rows.length === 0) return;
+  const { error } = await requireClient().from(table).insert(rows);
+  if (error) throw new Error(`${table}: ${error.message}`, { cause: error });
+}
+
+/** Bulk upsert by id (one request per table). */
+export async function upsertEntityRows<T>(table: EntityTable, rows: EntityWrite<T>[]): Promise<void> {
+  if (rows.length === 0) return;
+  const { error } = await requireClient().from(table).upsert(rows, { onConflict: 'id' });
+  if (error) throw new Error(`${table}: ${error.message}`, { cause: error });
+}
+
+export async function deleteEntityRows(table: EntityTable, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await requireClient().from(table).delete().in('id', ids);
+  if (error) throw new Error(`${table}: ${error.message}`, { cause: error });
 }
 
 export async function deleteEntityRow(table: EntityTable, id: string): Promise<void> {
