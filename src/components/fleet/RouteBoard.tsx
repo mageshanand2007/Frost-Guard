@@ -5,6 +5,7 @@ import {
   MapPin,
   Path,
   Play,
+  Plus,
   Truck,
 } from '@phosphor-icons/react';
 import { getRiskColorConfig } from '@/services/corridorProcessor';
@@ -19,6 +20,8 @@ interface RouteBoardProps {
   onAssignRoute: (routeId: string, vehicleId: string) => void;
   onStartRoute: (routeId: string) => void;
   onCompleteRoute: (routeId: string) => void;
+  /** Opens the route creation form. Omit to hide the action. */
+  onCreateRoute?: () => void;
 }
 
 function progressOf(route: FleetRoute): number {
@@ -35,6 +38,7 @@ export function RouteBoard({
   onAssignRoute,
   onStartRoute,
   onCompleteRoute,
+  onCreateRoute,
 }: RouteBoardProps) {
   const [assignTargets, setAssignTargets] = useState<Record<string, string>>({});
 
@@ -77,6 +81,18 @@ export function RouteBoard({
               </p>
             </div>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {onCreateRoute && (
+              <button
+                type="button"
+                onClick={onCreateRoute}
+                className="fg-focus-ring inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-sm)] bg-action px-3.5 text-[12px] font-semibold text-on-action hover:bg-action-hover"
+              >
+                <Plus size={13} weight="bold" aria-hidden="true" />
+                <span>New Route</span>
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
               { label: 'In Progress', value: inProgressCount },
@@ -104,6 +120,11 @@ export function RouteBoard({
       </section>
 
       <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+        {activeRoutes.length === 0 && (
+          <p className="rounded-[var(--radius-sm)] border border-subtle bg-elevated px-3 py-3 text-[12px] text-ink-muted">
+            No open routes. Create a route on a corridor to dispatch it.
+          </p>
+        )}
         {activeRoutes.map((route) => {
           const visual = ROUTE_STATUS_VISUALS[route.status];
           const priority = getRiskColorConfig(route.priority);

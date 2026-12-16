@@ -144,3 +144,40 @@ export interface SimulatedRouteTickResult {
   route: FleetRoute;
   vehicle: FleetVehicle;
 }
+
+/** Operator-entered fields for editing a registered unit. Status is driven by the trip/service lifecycle, not by this form. */
+export interface FleetVehicleEditInput {
+  callSign: string;
+  type: VehicleType;
+  bodyModel: string;
+  year: number;
+  plate: string;
+  depot: string;
+  operator: string;
+  saltCapacityT: number;
+  saltLoadPct: number;
+  fuelPct: number;
+  odometerKm: number;
+}
+
+/** Input for creating a route on a Toronto winter corridor. Waypoints come from the corridor geometry. */
+export interface FleetRouteInput {
+  code: string;
+  name: string;
+  corridorId: string;
+  priority: RiskLevel;
+  notes: string;
+}
+
+/** One stored position sample. Rows are insert-only (table fleet_position_history). */
+export interface FleetPositionHistoryEntry {
+  id: string;
+  unitId: string;
+  routeId: string | null;
+  lat: number;
+  lng: number;
+  speedKmh: number;
+  headingDeg: number;
+  recordedAt: string;
+  provenance: DataProvenance;
+}
