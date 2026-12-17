@@ -7,12 +7,25 @@ import {
   Wrench,
 } from '@phosphor-icons/react';
 import { StatusBadge } from '@/components/ui/StatusBadge';
-import { isServiceOverdue } from '@/services/fleetAnalytics';
+import {
+  getServiceReminder,
+  isServiceOverdue,
+  SERVICE_DUE_SOON_DAYS,
+  SERVICE_DUE_SOON_KM,
+  type ServiceReminder,
+} from '@/services/fleetAnalytics';
 import {
   getHealthBarColor,
   getVehicleStatusVariant,
 } from '@/services/fleetPresentation';
 import type { FleetSummary, FleetVehicle } from '@/types/fleet';
+
+function formatDueIn(reminder: ServiceReminder): string {
+  if (reminder.daysUntilDue <= SERVICE_DUE_SOON_DAYS) {
+    return reminder.daysUntilDue <= 0 ? 'due today' : `due in ${reminder.daysUntilDue}d`;
+  }
+  return `${Math.max(0, reminder.kmUntilDue).toLocaleString()} km left`;
+}
 
 interface MaintenancePanelProps {
   vehicles: FleetVehicle[];
@@ -30,6 +43,12 @@ export function MaintenancePanel({
   onCompleteService,
 }: MaintenancePanelProps) {
   const overdue = vehicles.filter((vehicle) => isServiceOverdue(vehicle));
+  const reminders = new Map<string, ServiceReminder>(
+    vehicles.map((vehicle) => [vehicle.id, getServiceReminder(vehicle)]),
+  );
+  const upcoming = vehicles.filter(
+    (vehicle) => reminders.get(vehicle.id)?.state === 'due-soon',
+  );
   const inBay = vehicles.filter((vehicle) => vehicle.status === 'Maintenance');
   const openWorkOrders = vehicles.reduce(
     (sum, vehicle) => sum + vehicle.maintenance.openWorkOrders.length,
@@ -101,6 +120,26 @@ export function MaintenancePanel({
         ))}
       </section>
 
+      {upcoming.length > 0 && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-[var(--radius-md)] border border-sev-high-border bg-sev-high-bg px-3.5 py-2.5 text-[12px]"
+        >
+          <Clock size={16} className="mt-0.5 shrink-0 text-sev-high" aria-hidden="true" />
+          <div>
+            <div className="font-semibold text-ink-primary">
+              {upcoming.length} unit{upcoming.length === 1 ? '' : 's'} due for service soon
+            </div>
+            <div className="mt-0.5 text-ink-secondary">
+              {`Within ${SERVICE_DUE_SOON_DAYS} days or ${SERVICE_DUE_SOON_KM.toLocaleString()} km: `}
+              {upcoming
+                .map((vehicle) => `${vehicle.callSign} (due ${vehicle.maintenance.nextServiceEst})`)
+                .join(' · ')}
+            </div>
+          </div>
+        </div>
+      )}
+
       {overdue.length > 0 && (
         <div
           role="status"
@@ -158,11 +197,18 @@ export function MaintenancePanel({
             <tbody className="divide-y divide-subtle">
               {vehicles.map((vehicle) => {
                 const serviceOverdue = isServiceOverdue(vehicle);
+                const reminder = reminders.get(vehicle.id);
+                const rowTone =
+                  reminder?.state === 'overdue'
+                    ? 'bg-sev-critical-bg/40'
+                    : reminder?.state === 'due-soon'
+                      ? 'bg-sev-high-bg/50'
+                      : '';
                 return (
                   <tr
                     key={vehicle.id}
                     onClick={() => onSelectVehicle(vehicle.id)}
-                    className="cursor-pointer transition-colors hover:bg-hover"
+                    className={`cursor-pointer transition-colors hover:bg-hover ${rowTone}`}
                   >
                     <td className="px-3.5 py-2.5">
                       <span className="block font-mono text-[11px] font-semibold text-ink-primary">
@@ -207,8 +253,9 @@ export function MaintenancePanel({
                         {vehicle.maintenance.nextServiceKm.toLocaleString()} km
                       </span>
                       <span className="block text-[10px] text-ink-muted">
-                        {vehicle.maintenance.nextServiceEst}
+                        Due {vehicle.maintenance.nextServiceEst}
                         {serviceOverdue ? ' · overdue' : ''}
+                        {reminder?.state === 'due-soon' ? ` · ${formatDueIn(reminder)}` : ''}
                       </span>
                     </td>
                     <td className="px-3.5 py-2.5">

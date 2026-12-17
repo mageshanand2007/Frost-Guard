@@ -4,6 +4,7 @@ import {
   DeployFleetModal,
   RaiseAlertModal,
 } from '@/components/dashboard/ActionModals';
+import { AlertSummaryCard } from '@/components/dashboard/AlertSummaryCard';
 import { HeroSection } from '@/components/dashboard/HeroSection';
 import { IncidentDetailDrawer } from '@/components/dashboard/IncidentDetailDrawer';
 import { KpiCardRow } from '@/components/dashboard/KpiCardRow';
@@ -299,6 +300,8 @@ export function AppShell() {
               overallRiskLevel={weather.riskLevel}
               onNavigate={navigateToView}
             />
+
+            <AlertSummaryCard alerts={ops.alerts} onNavigate={navigateToView} />
 
             {/* Command Overview grid (interactive map lives on the Live Map page) */}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
