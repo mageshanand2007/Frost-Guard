@@ -22,6 +22,7 @@ import {
   type PlanOutcome,
 } from '@/services/fleetOperations';
 import { advanceRouteTick } from '@/services/fleetSimulator';
+import { getServiceReminder } from '@/services/fleetAnalytics';
 import type { FleetRoute, FleetVehicle } from '@/types/fleet';
 
 const NOW = new Date('2026-12-16T12:00:00Z');
@@ -325,6 +326,29 @@ test('maintenance: scheduling blocks active units and completing returns the uni
   assert.equal(restored.status, 'Available');
   assert.deepEqual(restored.maintenance.openWorkOrders, []);
   assert.equal(restored.healthPct, 100);
+});
+
+// ------------------------------------------------- maintenance reminders
+test('service reminder: overdue, due soon (date or km) and scheduled', () => {
+  const base = INITIAL_FLEET_VEHICLES[0];
+  const withService = (nextServiceEst: string, odometerKm: number, nextServiceKm: number): FleetVehicle => ({
+    ...base,
+    odometerKm,
+    maintenance: { ...base.maintenance, nextServiceEst, nextServiceKm },
+  });
+  const far = withService('2027-06-30', 1000, 20000);
+  assert.equal(getServiceReminder(far, NOW).state, 'scheduled');
+  const soonByDate = withService('2026-12-20', 1000, 20000);
+  const soon = getServiceReminder(soonByDate, NOW);
+  assert.equal(soon.state, 'due-soon');
+  assert.ok(soon.daysUntilDue >= 4 && soon.daysUntilDue <= 5, 'about 4.5 days out, timezone-dependent');
+  const soonByKm = withService('2027-06-30', 19500, 20000);
+  assert.equal(getServiceReminder(soonByKm, NOW).state, 'due-soon');
+  assert.equal(getServiceReminder(soonByKm, NOW).kmUntilDue, 500);
+  const pastDate = withService('2026-12-01', 1000, 20000);
+  assert.equal(getServiceReminder(pastDate, NOW).state, 'overdue');
+  const pastKm = withService('2027-06-30', 20100, 20000);
+  assert.equal(getServiceReminder(pastKm, NOW).state, 'overdue');
 });
 
 // ----------------------------------------------------- simulation & history
