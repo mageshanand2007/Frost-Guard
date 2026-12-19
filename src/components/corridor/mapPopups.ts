@@ -42,10 +42,12 @@ export function corridorPopupHtml(c: WinterCorridor): string {
       ${row('Risk', `${escapeHtml(cfg.label)} · score ${Math.round(c.riskScore * 100)}%`)}
       ${row('Road', escapeHtml(c.roadCondition))}
       ${row('Pavement / wind chill', `${c.temperatureC} °C / ${c.windChillC} °C`)}
-      ${row('Snow · ice chance', `${c.snowAccumulationCm} cm · ${c.iceProbabilityPct}%`)}
+      ${row('Snow forecast today', `${c.snowAccumulationCm} cm`)}
+      ${row('Ice indicator', `${c.iceProbabilityPct}% (forecast-based)`)}
       ${row('Updated', escapeHtml(c.lastUpdatedEst))}
       ${row('Source', escapeHtml(c.provenance.sourceName))}
     </div>
+    ${c.weatherBasis ? `<div class="fg-popup-note">Weather: ${escapeHtml(c.weatherBasis.source)} · observed ${escapeHtml(c.weatherBasis.observedAt)}${c.weatherBasis.activeHazards.length ? ` · active: ${escapeHtml(c.weatherBasis.activeHazards.join(', '))}` : ''}</div>` : ''}
     ${c.notes ? `<div class="fg-popup-note">${escapeHtml(c.notes)}</div>` : ''}`;
 }
 

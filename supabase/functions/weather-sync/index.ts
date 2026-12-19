@@ -2,7 +2,21 @@
 // Calls WeatherAPI.com (current + 7-day forecast + alerts) with the server-side
 // secret WEATHERAPI_KEY, then writes the results to Supabase. The key never
 // reaches the browser. Invoked by signed-in users (JWT verified by default).
+//
+// After the weather rows are stored, the same forecast is applied to the
+// monitored corridors (corridors.data) and to operational alerts (alerts, with
+// source 'weather'). The rules live in weatherRules.ts and are unit-tested.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import {
+  buildObservation,
+  corridorWeatherRisk,
+  currentRiskLevel,
+  dayRiskIndex,
+  evaluateHazards,
+  planWeatherAlerts,
+  weatherAlertData,
+  type LiveWeatherAlert,
+} from './weatherRules.ts';
 
 const API_BASE = 'https://api.weatherapi.com/v1';
 const LOCATION = 'Toronto';
@@ -11,39 +25,13 @@ const CORS = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-interface HourLike {
-  time: string;
-  temp_c: number;
-  wind_kph: number;
-  snow_cm: number;
-  windchill_c: number;
-  feelslike_c: number;
-}
-
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
     headers: { ...CORS, 'Content-Type': 'application/json' },
   });
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const round1 = (v: number) => Math.round(v * 10) / 10;
-
-/** Heuristic winter risk level from current conditions (documented in the dashboard). */
-function currentRiskLevel(snowCmHr: number, windKph: number, feelsLikeC: number) {
-  if (snowCmHr >= 5 || windKph >= 60 || feelsLikeC <= -30) return 'Critical';
-  if (snowCmHr >= 2.5 || windKph >= 40 || feelsLikeC <= -20) return 'High';
-  if (snowCmHr > 0 || windKph >= 25 || feelsLikeC <= -10) return 'Moderate';
-  return 'Low';
-}
-
-/** 0..0.98 risk index for a forecast day from snow, wind and wind chill. */
-function dayRiskIndex(snowCm: number, maxWindKph: number, minWindChillC: number) {
-  const snow = Math.min(0.45, snowCm * 0.05);
-  const wind = Math.min(0.25, Math.max(0, maxWindKph - 25) * 0.01);
-  const cold = Math.min(0.2, Math.max(0, -minWindChillC - 10) * 0.02);
-  return round1(clamp(0.1 + snow + wind + cold, 0, 0.98) * 100) / 100;
-}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
@@ -72,22 +60,19 @@ Deno.serve(async (req) => {
 
   const current = await currentRes.json();
   const forecast = await forecastRes.json();
-  const cur = current.current;
   const days: any[] = forecast.forecast.forecastday;
-  const localHour = Number(String(forecast.location.localtime).slice(11, 13));
-  const todayHours: HourLike[] = days[0].hour;
-  const nowHour = todayHours[localHour] ?? todayHours[0];
-  const snowNow = Number(nowHour.snow_cm ?? 0);
+  const obs = buildObservation(current, forecast);
+  const nowIso = new Date().toISOString();
 
   // 1) Current conditions -> weather_current (singleton 'toronto')
   const weather = {
-    temperatureC: round1(cur.temp_c),
+    temperatureC: round1(current.current.temp_c),
     locationLabel: 'Toronto, ON',
-    windKmh: Math.round(cur.wind_kph),
-    humidityPct: Math.round(cur.humidity),
-    snowfallCmHr: round1(snowNow),
-    riskLevel: currentRiskLevel(snowNow, cur.wind_kph, cur.feelslike_c),
-    conditionLabel: `${cur.condition.text} · Wind chill ${round1(cur.feelslike_c)} °C`,
+    windKmh: Math.round(current.current.wind_kph),
+    humidityPct: Math.round(current.current.humidity),
+    snowfallCmHr: obs.snowNowCmHr,
+    riskLevel: currentRiskLevel(obs.snowNowCmHr, current.current.wind_kph, current.current.feelslike_c),
+    conditionLabel: `${current.current.condition.text} · Wind chill ${round1(current.current.feelslike_c)} °C`,
   };
   const { error: wErr } = await admin
     .from('weather_current')
@@ -96,7 +81,7 @@ Deno.serve(async (req) => {
 
   // 2) 7-day forecast -> forecast_points (one point per day, hourOffset = day * 24)
   const points = days.map((d, i) => {
-    const minWindChill = Math.min(...d.hour.map((h: HourLike) => h.windchill_c));
+    const minWindChill = Math.min(...d.hour.map((h: { windchill_c: number }) => h.windchill_c));
     const snowCm = round1(Number(d.day.totalsnow_cm ?? 0));
     const date = new Date(`${d.date}T12:00:00Z`);
     return {
@@ -132,11 +117,124 @@ Deno.serve(async (req) => {
   const stale = (existing ?? []).map((r) => r.id as string).filter((id) => !keep.has(id));
   if (stale.length) await admin.from('weather_alerts').delete().in('id', stale);
 
+  // 4) Corridor risk from the same forecast -> corridors.data (every monitored corridor).
+  const signals = evaluateHazards(obs);
+  const risk = corridorWeatherRisk(obs, signals);
+  const { data: corridorRows, error: cErr } = await admin.from('corridors').select('id,status,data');
+  if (cErr) return json({ error: `corridors: ${cErr.message}` }, 500);
+  const corridorList = (corridorRows ?? []) as { id: string; status: string | null; data: any }[];
+  const updatedEst = new Date(nowIso).toLocaleTimeString('en-CA', {
+    timeZone: 'America/Toronto',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const corridorUpserts = corridorList.map((row) => ({
+    id: row.id,
+    status: row.status,
+    data: {
+      ...row.data,
+      riskLevel: risk.riskLevel,
+      riskScore: risk.riskScore,
+      temperatureC: risk.temperatureC,
+      windChillC: risk.windChillC,
+      snowAccumulationCm: risk.snowForecastTodayCm,
+      iceProbabilityPct: risk.iceIndicatorPct,
+      lastUpdatedEst: `${updatedEst} ET`,
+      weatherBasis: {
+        source: 'WeatherAPI.com',
+        location: 'Toronto, ON (city point forecast)',
+        observedAt: risk.observedAt,
+        forecastDate: risk.forecastDate,
+        activeHazards: risk.activeHazards,
+        note: 'Same city forecast applied to every corridor; snow is the forecast total for today, not a measurement.',
+      },
+      provenance: { sourceKind: 'verified-live', sourceName: 'WeatherAPI.com (Toronto forecast)', verifiedAt: nowIso },
+    },
+  }));
+  if (corridorUpserts.length) {
+    const { error } = await admin.from('corridors').upsert(corridorUpserts, { onConflict: 'id' });
+    if (error) return json({ error: `corridors: ${error.message}` }, 500);
+  }
+
+  // 5) Weather alerts: create missing, update changed, resolve cleared. Only source 'weather' rows are considered.
+  const { data: liveRows, error: lErr } = await admin
+    .from('alerts')
+    .select('id,status,data')
+    .in('status', ['Open', 'Acknowledged']);
+  if (lErr) return json({ error: `alerts: ${lErr.message}` }, 500);
+  const liveAll = (liveRows ?? []) as { id: string; status: 'Open' | 'Acknowledged'; data: any }[];
+  const liveWeather = liveAll.filter((row) => row.data?.source === 'weather');
+  const live: LiveWeatherAlert[] = liveWeather.map((row) => ({
+    id: row.id,
+    corridor: String(row.data.corridor ?? ''),
+    title: String(row.data.title ?? ''),
+    riskLevel: row.data.riskLevel,
+    detail: String(row.data.detail ?? ''),
+    status: row.status,
+    dedupeKey: String(row.data.dedupeKey ?? ''),
+  }));
+  const plan = planWeatherAlerts(
+    corridorList.map((c) => ({ id: c.id, name: String(c.data?.name ?? c.id) })),
+    signals,
+    live,
+  );
+
+  const counts = { created: 0, updated: 0, resolved: 0, duplicatesSkipped: 0 };
+  const errors: string[] = [];
+
+  for (const item of plan.create) {
+    const id = `ALR-WX-${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
+    const { error } = await admin
+      .from('alerts')
+      .insert({ id, status: 'Open', data: weatherAlertData(id, item.corridor, item.signal, nowIso) });
+    if (!error) {
+      counts.created += 1;
+    } else if (error.code === '23505' || /alerts_open_dedupe_uidx|duplicate key/i.test(error.message)) {
+      // Another sync or an operator already holds this live alert. The unique index prevents a second one.
+      counts.duplicatesSkipped += 1;
+    } else {
+      errors.push(`create ${item.dedupeKey}: ${error.message}`);
+    }
+  }
+
+  const rowById = new Map(liveWeather.map((row) => [row.id, row]));
+  for (const item of plan.update) {
+    const row = rowById.get(item.id);
+    if (!row) continue;
+    const { error } = await admin
+      .from('alerts')
+      .update({ data: { ...row.data, riskLevel: item.riskLevel, detail: item.detail, updatedAt: nowIso } })
+      .eq('id', item.id)
+      .in('status', ['Open', 'Acknowledged']);
+    if (error) errors.push(`update ${item.id}: ${error.message}`);
+    else counts.updated += 1;
+  }
+
+  for (const item of plan.resolve) {
+    const row = rowById.get(item.id);
+    const data = row ? row.data : {};
+    const { error } = await admin
+      .from('alerts')
+      .update({
+        status: 'Resolved',
+        data: { ...data, resolvedAt: nowIso, resolvedReason: 'Forecast no longer meets the alert threshold' },
+      })
+      .eq('id', item.id)
+      .in('status', ['Open', 'Acknowledged']);
+    if (error) errors.push(`resolve ${item.id}: ${error.message}`);
+    else counts.resolved += 1;
+  }
+
+  if (errors.length) return json({ error: 'weather alerts partly applied', details: errors, counts }, 500);
+
   return json({
     ok: true,
     location: `${forecast.location.name}, ${forecast.location.region}`,
-    updatedAt: new Date().toISOString(),
+    updatedAt: nowIso,
     forecastDays: points.length,
     alerts: alertRows.length,
+    corridors: corridorUpserts.length,
+    activeHazards: signals.map((s) => s.hazard),
+    weatherAlerts: counts,
   });
 });
