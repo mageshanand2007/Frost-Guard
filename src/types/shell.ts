@@ -101,6 +101,9 @@ export interface SensorNode {
   status: 'Online' | 'Warning';
 }
 
+/** Operational alert lifecycle. Mirrors the alerts.status column (see migration 20261216100000). */
+export type AlertStatus = 'Open' | 'Acknowledged' | 'Resolved';
+
 export interface AlertRecord {
   id: string;
   createdAt: string;
@@ -109,4 +112,23 @@ export interface AlertRecord {
   riskLevel: RiskLevel;
   channel: 'City 311' | 'Toronto Hydro' | 'EMS CAD' | 'Internal';
   incidentId: string | null;
+  status: AlertStatus;
+  /** Normalised corridor + title. Only one live alert may share a key. */
+  dedupeKey: string;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+  /** 'weather' for alerts issued by the weather sync; absent or 'operator' for dispatcher alerts. */
+  source?: 'operator' | 'weather';
+  /** Human-readable basis for the alert (weather alerts). */
+  detail?: string;
+}
+
+/** WeatherAPI alert mirrored by the weather-sync function. Read-only in the dashboard. */
+export interface WeatherAlertRecord {
+  id: string;
+  headline: string;
+  severity: string | null;
+  event: string | null;
+  effective: string | null;
+  expires: string | null;
 }

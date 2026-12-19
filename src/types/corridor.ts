@@ -27,6 +27,16 @@ export interface LatLngPoint {
   lng: number;
 }
 
+/** Where a corridor's weather-derived fields came from. Written by the weather-sync function. */
+export interface CorridorWeatherBasis {
+  source: string;
+  location: string;
+  observedAt: string;
+  forecastDate: string;
+  activeHazards: string[];
+  note: string;
+}
+
 export interface WinterCorridor {
   id: string;
   name: string;
@@ -44,6 +54,8 @@ export interface WinterCorridor {
   center: [number, number];
   notes: string;
   provenance: DataProvenance;
+  /** Set once the weather sync has applied a forecast to this corridor. */
+  weatherBasis?: CorridorWeatherBasis;
 }
 
 export interface WeatherRiskZone {
@@ -122,4 +134,8 @@ export interface MapLayerVisibility {
   fleet: boolean;
   vehicles: boolean;
   routes: boolean;
+  /** Optional: highlights High/Critical corridors. Absent means off, so existing maps are unchanged. */
+  highRiskCorridors?: boolean;
+  /** Optional: warming centre markers. Absent means off, so existing maps are unchanged. */
+  warmingCentres?: boolean;
 }

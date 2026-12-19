@@ -23,6 +23,46 @@ export function isServiceOverdue(
   return Number.isFinite(due.getTime()) && due.getTime() < now.getTime();
 }
 
+/** A service is "upcoming" when it is due within this many days or km. */
+export const SERVICE_DUE_SOON_DAYS = 14;
+export const SERVICE_DUE_SOON_KM = 1000;
+
+export type ServiceReminderState = 'overdue' | 'due-soon' | 'scheduled';
+
+export interface ServiceReminder {
+  state: ServiceReminderState;
+  /** Whole days until the service date. Negative when past due. */
+  daysUntilDue: number;
+  /** Km left before the odometer threshold. Negative when past due. */
+  kmUntilDue: number;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Maintenance reminder for one unit, using the same overdue rule as
+ * isServiceOverdue (date or odometer threshold) plus an upcoming window.
+ */
+export function getServiceReminder(
+  vehicle: FleetVehicle,
+  now: Date = new Date(),
+): ServiceReminder {
+  const due = new Date(`${vehicle.maintenance.nextServiceEst}T23:59:59`);
+  const hasDate = Number.isFinite(due.getTime());
+  const daysUntilDue = hasDate
+    ? Math.ceil((due.getTime() - now.getTime()) / DAY_MS)
+    : Number.POSITIVE_INFINITY;
+  const kmUntilDue = vehicle.maintenance.nextServiceKm - vehicle.odometerKm;
+
+  let state: ServiceReminderState = 'scheduled';
+  if (isServiceOverdue(vehicle, now)) {
+    state = 'overdue';
+  } else if (daysUntilDue <= SERVICE_DUE_SOON_DAYS || kmUntilDue <= SERVICE_DUE_SOON_KM) {
+    state = 'due-soon';
+  }
+  return { state, daysUntilDue, kmUntilDue };
+}
+
 export function computeFleetSummary(
   vehicles: FleetVehicle[],
   routes: FleetRoute[],
