@@ -127,6 +127,7 @@ export function LiveMapPage({
   const [selectedCorridorId, setSelectedCorridorId] = useState<string | null>(null);
   const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<{ key: string; nonce: number } | null>(null);
 
   // Load state per table. A table counts as ready only after its rows came from Supabase.
   const readyTables = useMemo(
@@ -220,6 +221,18 @@ export function LiveMapPage({
     setSelectedZoneId(id);
     setSelectedCorridorId(null);
   }, []);
+
+  /**
+   * Panel row → map. Turns on the layer the feature lives in (if it is hidden), then asks the map
+   * to pan to it and open its popup. Layer and focus change in one update, so the map draws both together.
+   */
+  const focusFeature = useCallback(
+    (popupKey: string, layerKey: LayerKey) => {
+      if (!layers[layerKey]) setLayers((prev) => ({ ...prev, [layerKey]: true }));
+      setFocusRequest((prev) => ({ key: popupKey, nonce: (prev?.nonce ?? 0) + 1 }));
+    },
+    [layers],
+  );
 
   const retry = useCallback(async () => {
     setRetrying(true);
@@ -476,6 +489,8 @@ export function LiveMapPage({
               onSelectVehicle={fleetOps.selectVehicle}
               onSelectRoute={fleetOps.selectRoute}
               richPopups
+              focusRequest={focusRequest}
+              showLegend
               heightClass="h-[420px] sm:h-[520px] lg:h-[calc(100vh-390px)] lg:min-h-[500px]"
             />
             {overlayText && (
@@ -527,8 +542,12 @@ export function LiveMapPage({
                   <li key={inc.id}>
                     <button
                       type="button"
-                      onClick={() => onSelectIncident(inc)}
+                      onClick={() => {
+                        onSelectIncident(inc);
+                        if (placed) focusFeature(`incident:${inc.id}`, 'incidents');
+                      }}
                       aria-current={inc.id === selectedIncidentId ? 'true' : undefined}
+                      title={placed ? 'Show on map' : 'No map location'}
                       className={`fg-focus-ring flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left transition-colors hover:bg-hover ${
                         inc.id === selectedIncidentId ? 'bg-selected' : ''
                       }`}
@@ -576,21 +595,25 @@ export function LiveMapPage({
             </div>
             <ul className="flex max-h-[200px] flex-col gap-1 overflow-y-auto pr-1">
               {model.warmingCentres.map((centre) => (
-                <li
-                  key={centre.id}
-                  className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-1.5"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-[12px] font-semibold text-ink-primary">
-                      {centre.name}
+                <li key={centre.id}>
+                  <button
+                    type="button"
+                    onClick={() => focusFeature(`warming:${centre.id}`, 'warmingCentres')}
+                    title="Show on map"
+                    className="fg-focus-ring flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left transition-colors hover:bg-hover"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-[12px] font-semibold text-ink-primary">
+                        {centre.name}
+                      </span>
+                      <span className="block truncate font-mono text-[10px] text-ink-muted">
+                        {centre.occupied}/{centre.capacity} occupied
+                      </span>
                     </span>
-                    <span className="block truncate font-mono text-[10px] text-ink-muted">
-                      {centre.occupied}/{centre.capacity} occupied
+                    <span className="shrink-0 text-[10px] font-semibold text-ink-secondary">
+                      {centre.status}
                     </span>
-                  </span>
-                  <span className="shrink-0 text-[10px] font-semibold text-ink-secondary">
-                    {centre.status}
-                  </span>
+                  </button>
                 </li>
               ))}
               {!readyTables.has('warming_centres') && (
@@ -633,8 +656,9 @@ export function LiveMapPage({
                       type="button"
                       onClick={() => {
                         fleetOps.selectVehicle(vehicle.id);
-                        if (!layers.vehicles) toggleLayer('vehicles');
+                        if (hasFix) focusFeature(`vehicle:${vehicle.id}`, 'vehicles');
                       }}
+                      title={hasFix ? 'Show on map' : 'No position'}
                       aria-current={selected ? 'true' : undefined}
                       className={`fg-focus-ring flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-left transition-colors hover:bg-hover ${
                         selected ? 'bg-selected' : ''

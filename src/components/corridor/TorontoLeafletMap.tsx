@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Crosshair, Minus, Plus } from '@phosphor-icons/react';
+import { ArrowsOut, Crosshair, Minus, Plus } from '@phosphor-icons/react';
 import { getRiskColorConfig } from '@/services/corridorProcessor';
 import {
   escapeHtml,
@@ -67,6 +67,13 @@ interface TorontoLeafletMapProps {
    * corridor monitor keep their existing hover-tooltip behaviour.
    */
   richPopups?: boolean;
+  /**
+   * Pan to a feature and open its popup. `key` uses the popup key format (for example
+   * `incident:INC-1`). A new `nonce` makes a repeated request for the same feature count again.
+   */
+  focusRequest?: { key: string; nonce: number } | null;
+  /** Show the symbol legend (collapsible, hidden on small screens). */
+  showLegend?: boolean;
   heightClass?: string;
 }
 
@@ -117,6 +124,8 @@ export function TorontoLeafletMap({
   onSelectRoute,
   warmingCentres = [],
   richPopups = false,
+  focusRequest = null,
+  showLegend = false,
   heightClass = 'h-[420px] sm:h-[480px]',
 }: TorontoLeafletMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -137,6 +146,9 @@ export function TorontoLeafletMap({
   // Layers are redrawn on every GPS tick, so the open popup is remembered and reopened after a redraw.
   const openPopupKeyRef = useRef<string | null>(null);
   const rebuildingRef = useRef(false);
+  // Every feature drawn in the last redraw, keyed the same way as its popup. Used for focus and fit-to-data.
+  const featureIndexRef = useRef<Map<string, L.Layer>>(new Map());
+  const lastFocusNonceRef = useRef<number | null>(null);
 
   const [zoomLevel, setZoomLevel] = useState(DEFAULT_ZOOM);
 
@@ -575,6 +587,15 @@ export function TorontoLeafletMap({
       openPopupKeyRef.current = null;
     }
     rebuildingRef.current = false;
+
+    featureIndexRef.current = byKey;
+
+    // A list click asked for this feature. Runs once per nonce, after the layers it needs are drawn.
+    if (focusRequest && focusRequest.nonce !== lastFocusNonceRef.current) {
+      lastFocusNonceRef.current = focusRequest.nonce;
+      const target = byKey.get(focusRequest.key);
+      if (target) focusLayer(map, target, richPopups);
+    }
   }, [
     corridors,
     zones,
@@ -587,6 +608,7 @@ export function TorontoLeafletMap({
     vehicles,
     layers,
     richPopups,
+    focusRequest,
     selectedCorridorId,
     selectedZoneId,
     selectedIncidentId,
@@ -628,6 +650,20 @@ export function TorontoLeafletMap({
   const handleZoomOut = () => mapRef.current?.zoomOut();
   const handleRecenter = () =>
     mapRef.current?.setView(TORONTO_CENTER, DEFAULT_ZOOM, { animate: true });
+  const handleFitData = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const bounds = L.latLngBounds([]);
+    featureIndexRef.current.forEach((layer) => {
+      if (layer instanceof L.Polyline) bounds.extend(layer.getBounds());
+      else if (layer instanceof L.Marker || layer instanceof L.CircleMarker) bounds.extend(layer.getLatLng());
+    });
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14, animate: true });
+    } else {
+      map.setView(TORONTO_CENTER, DEFAULT_ZOOM, { animate: true });
+    }
+  };
 
   return (
     <div
@@ -669,12 +705,101 @@ export function TorontoLeafletMap({
         >
           <Crosshair size={14} weight="regular" aria-hidden="true" />
         </button>
+        {richPopups && (
+          <button
+            type="button"
+            onClick={handleFitData}
+            aria-label="Fit map to visible data"
+            title="Fit to visible data"
+            className="fg-focus-ring flex h-9 w-9 items-center justify-center border-t border-[#C8E2F5] text-[#172B45] transition-colors hover:bg-[#D6ECFF] hover:text-[#0F74CC]"
+          >
+            <ArrowsOut size={14} weight="regular" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {/* Zoom Badge */}
       <div className="pointer-events-none absolute top-3 left-3 z-[400] rounded-[var(--radius-xs)] border border-[#C8E2F5] bg-white/95 px-2 py-0.5 font-mono text-[10px] text-[#172B45] backdrop-blur-md">
         TORONTO GTA · Z{zoomLevel}
       </div>
+
+      {showLegend && <MapLegend />}
     </div>
+  );
+}
+
+/** Pan to a drawn feature and open its popup. Polylines and polygons are fitted, markers are centred. */
+function focusLayer(map: L.Map, layer: L.Layer, openPopup: boolean) {
+  let at: L.LatLng;
+  if (layer instanceof L.Polyline) {
+    const bounds = layer.getBounds();
+    map.fitBounds(bounds, { padding: [60, 60], maxZoom: 14, animate: true });
+    at = bounds.getCenter();
+  } else if (layer instanceof L.Marker || layer instanceof L.CircleMarker) {
+    at = layer.getLatLng();
+    map.flyTo(at, Math.max(map.getZoom(), 14), { duration: 0.5 });
+  } else {
+    return;
+  }
+  if (openPopup) layer.openPopup(at);
+}
+
+const LEGEND_ITEMS: { label: string; symbol: ReactNode }[] = [
+  {
+    label: 'Road corridor (colour = risk)',
+    symbol: <span className="block h-1 w-6 rounded-full bg-[#F97316]" />,
+  },
+  {
+    label: 'Weather risk zone',
+    symbol: <span className="block h-3.5 w-6 rounded-sm border border-[#F97316] bg-[#F97316]/20" />,
+  },
+  {
+    label: 'Snow & ice affected area',
+    symbol: <span className="block h-3.5 w-6 rounded-sm border border-dashed border-[#168BEB] bg-[#168BEB]/15" />,
+  },
+  {
+    label: 'Incident',
+    symbol: (
+      <svg width="14" height="13" viewBox="0 0 26 24" aria-hidden="true">
+        <path d="M13 2L24 21H2L13 2Z" fill="#DC2626" stroke="#FFFFFF" strokeWidth="1.8" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+  {
+    label: 'Warming centre',
+    symbol: <span className="block h-3.5 w-3.5 rounded-[4px] border border-white bg-[#0E9C70]" />,
+  },
+  {
+    label: 'Fleet vehicle (simulated GPS)',
+    symbol: <span className="block h-3.5 w-3.5 rounded-[4px] border border-white bg-[#168BEB]" />,
+  },
+  {
+    label: 'Dispatch unit (simulated GPS)',
+    symbol: <span className="block h-2.5 w-2.5 rounded-full border border-[#168BEB] bg-white" />,
+  },
+  {
+    label: 'Fleet route (solid = done, dashed = assigned)',
+    symbol: <span className="block h-0.5 w-6 border-t-2 border-dashed border-[#0E9C70]" />,
+  },
+];
+
+function MapLegend() {
+  return (
+    <details
+      open
+      className="absolute top-3 right-3 z-[400] hidden max-w-[220px] rounded-[var(--radius-sm)] border border-[#C8E2F5] bg-white/95 text-[11px] text-[#172B45] shadow-[0_8px_20px_rgb(22_139_235_/_0.14)] md:block"
+    >
+      <summary className="fg-focus-ring cursor-pointer px-2.5 py-1.5 font-mono text-[10px] font-semibold tracking-[0.06em] uppercase">
+        Legend
+      </summary>
+      <ul className="flex flex-col gap-1.5 border-t border-[#C8E2F5] px-2.5 py-2">
+        {LEGEND_ITEMS.map((item) => (
+          <li key={item.label} className="flex items-center gap-2">
+            <span className="flex w-6 shrink-0 items-center justify-center">{item.symbol}</span>
+            <span className="leading-4">{item.label}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
