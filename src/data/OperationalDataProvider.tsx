@@ -43,6 +43,7 @@ import {
   upsertEntityRows,
   type EntityTable,
   type EntityWrite,
+  type RealtimeChannelStatus,
 } from '@/services/supabaseRepository';
 import type { FleetPositionHistoryEntry, FleetRoute, FleetVehicle } from '@/types/fleet';
 import type {
@@ -205,7 +206,60 @@ const REALTIME_TABLES: EntityTable[] = [
   'fleet_routes',
   'fleet_positions',
   'weather_alerts',
+  'corridors',
+  'risk_zones',
+  'critical_infrastructure',
+  'warming_centres',
 ];
+
+/** Load phase of one table: 'idle' when Supabase is not configured, otherwise loading, ready or error. */
+export type TablePhase = 'idle' | 'loading' | 'ready' | 'error';
+
+export interface TableLoadState {
+  phase: TablePhase;
+  error: string | null;
+}
+
+/** Aggregate Realtime health: 'live' only when every table channel is subscribed. */
+export type RealtimeHealth = 'idle' | 'connecting' | 'live' | 'degraded';
+
+function initialTableStatus(): Record<EntityTable, TableLoadState> {
+  const phase: TablePhase = SUPABASE_CONFIGURED ? 'loading' : 'idle';
+  return Object.fromEntries(
+    (Object.keys(TABLE_TO_KEY) as EntityTable[]).map((t) => [t, { phase, error: null }]),
+  ) as Record<EntityTable, TableLoadState>;
+}
+
+/** Mark tables loading, keeping tables that already loaded as ready so refreshes do not blank the UI. */
+function markTablesLoading(
+  prev: Record<EntityTable, TableLoadState>,
+  tables: EntityTable[],
+): Record<EntityTable, TableLoadState> {
+  const next = { ...prev };
+  for (const t of tables) {
+    if (next[t].phase !== 'ready') next[t] = { phase: 'loading', error: null };
+  }
+  return next;
+}
+
+function settleTables(
+  prev: Record<EntityTable, TableLoadState>,
+  tables: EntityTable[],
+  results: PromiseSettledResult<unknown>[],
+): Record<EntityTable, TableLoadState> {
+  const next = { ...prev };
+  tables.forEach((t, i) => {
+    const result = results[i];
+    next[t] =
+      result.status === 'fulfilled'
+        ? { phase: 'ready', error: null }
+        : {
+            phase: 'error',
+            error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+          };
+  });
+  return next;
+}
 
 /** Result of raising an alert. A duplicate is not an error; it names the live alert that already exists. */
 export interface RaiseAlertResult extends PersistResult {
@@ -219,6 +273,12 @@ export interface OperationalDataContextValue extends OperationalState {
   loading: boolean;
   /** Latest load/write/realtime problem, or null. */
   error: string | null;
+  /** Load state per table, so a view can tell "not loaded yet" or "failed" apart from "empty". */
+  tableStatus: Record<EntityTable, TableLoadState>;
+  /** Realtime channel health across all subscribed tables. */
+  realtimeHealth: RealtimeHealth;
+  /** Re-read every table from Supabase. */
+  refresh: () => Promise<void>;
   /** The newest committed state, readable synchronously (for computing the next change). */
   readLatest: () => OperationalState;
   /** Apply a batch locally, then write it. Rolls back the batch's records if the write fails. */
@@ -354,6 +414,10 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(
     SUPABASE_CONFIGURED ? null : 'Offline seed data: Supabase environment variables are not set.',
   );
+  const [tableStatus, setTableStatus] = useState<Record<EntityTable, TableLoadState>>(initialTableStatus);
+  const [realtimeHealth, setRealtimeHealth] = useState<RealtimeHealth>(
+    SUPABASE_CONFIGURED ? 'connecting' : 'idle',
+  );
   const mounted = useRef(true);
 
   // Every state change goes through commit, which updates the ref synchronously.
@@ -393,20 +457,16 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
     [commit, fetchTable],
   );
 
-  // Initial load + realtime subscriptions (skipped when not configured).
-  useEffect(() => {
-    mounted.current = true;
-    const client = supabase;
-    if (!client) return () => undefined;
-
-    let cancelled = false;
-    let weatherTimer: number | undefined;
-    const unsubscribers: Array<() => void> = [];
-
-    const load = async () => {
+  /**
+   * Read every table from Supabase and replace local rows with the stored truth.
+   * Tables that already loaded stay 'ready' while refreshing, so the map does not blank out.
+   */
+  const loadAllTables = useCallback(
+    async (isCancelled: () => boolean = () => false) => {
       const tables = Object.keys(TABLE_TO_KEY) as EntityTable[];
+      setTableStatus((prev) => markTablesLoading(prev, tables));
       const results = await Promise.allSettled(tables.map(fetchTable));
-      if (cancelled) return;
+      if (isCancelled()) return;
 
       const failures = results
         .filter((r): r is PromiseRejectedResult => r.status === 'rejected')
@@ -417,19 +477,70 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
           return withFetched(acc, result.value.target, result.value.value);
         }, prev),
       );
+      setTableStatus((prev) => settleTables(prev, tables, results));
       setSource(failures.length === results.length ? 'seed' : 'supabase');
       setError(
         failures.length > 0
           ? `Some tables could not be loaded; showing seed data for them. ${failures[0]}`
           : null,
       );
+    },
+    [commit, fetchTable],
+  );
+
+  /** Re-read all tables on demand (used by the Live Map retry action). */
+  const refresh = useCallback(async () => {
+    if (!supabase) return;
+    await loadAllTables();
+  }, [loadAllTables]);
+
+  // Initial load + realtime subscriptions (skipped when not configured).
+  useEffect(() => {
+    mounted.current = true;
+    const client = supabase;
+    if (!client) return () => undefined;
+
+    let cancelled = false;
+    let weatherTimer: number | undefined;
+    const unsubscribers: Array<() => void> = [];
+
+    // Realtime health per table; the aggregate is 'live' only when every channel is subscribed.
+    const channelStatus = new Map<EntityTable, RealtimeChannelStatus | 'PENDING'>();
+    const recomputeRealtime = () => {
+      const statuses = [...channelStatus.values()];
+      if (statuses.some((s) => s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED')) {
+        setRealtimeHealth('degraded');
+      } else if (statuses.length === REALTIME_TABLES.length && statuses.every((s) => s === 'SUBSCRIBED')) {
+        setRealtimeHealth('live');
+      } else {
+        setRealtimeHealth('connecting');
+      }
+    };
+
+    const syncWeather = async () => {
+      const { error: fnError } = await client.functions.invoke('weather-sync', { body: {} });
+      if (cancelled) return;
+      if (fnError) reportError(`Weather update failed: ${fnError.message}`);
+    };
+
+    const start = async () => {
+      await loadAllTables(() => cancelled);
+      if (cancelled) return;
       setLoading(false);
 
       REALTIME_TABLES.forEach((table) => {
+        channelStatus.set(table, 'PENDING');
         unsubscribers.push(
-          subscribeToTable(table, (change) => {
-            commit((prev) => applyRealtime(prev, table, change));
-          }),
+          subscribeToTable(
+            table,
+            (change) => {
+              commit((prev) => applyRealtime(prev, table, change));
+            },
+            (status) => {
+              channelStatus.set(table, status);
+              recomputeRealtime();
+            },
+          ),
         );
       });
 
@@ -440,13 +551,7 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
       weatherTimer = window.setInterval(() => void syncWeather(), WEATHER_SYNC_MS);
     };
 
-    const syncWeather = async () => {
-      const { error: fnError } = await client.functions.invoke('weather-sync', { body: {} });
-      if (cancelled) return;
-      if (fnError) reportError(`Weather update failed: ${fnError.message}`);
-    };
-
-    load()
+    start()
       .catch((err: unknown) => {
         reportError(`Database unavailable, showing seed data: ${err instanceof Error ? err.message : String(err)}`);
       })
@@ -460,7 +565,7 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
       if (weatherTimer !== undefined) window.clearInterval(weatherTimer);
       unsubscribers.forEach((fn) => fn());
     };
-  }, [commit, fetchTable, reportError]);
+  }, [commit, loadAllTables, reportError]);
 
   const persist = useCallback(
     async (table: EntityTable, id: string, status: string | null, data: unknown) => {
@@ -610,6 +715,9 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
       source,
       loading,
       error,
+      tableStatus,
+      realtimeHealth,
+      refresh,
       readLatest,
       saveBatch,
       saveRecord,
@@ -625,6 +733,9 @@ export function OperationalDataProvider({ children }: { children: ReactNode }) {
       source,
       loading,
       error,
+      tableStatus,
+      realtimeHealth,
+      refresh,
       readLatest,
       saveBatch,
       saveRecord,

@@ -117,6 +117,10 @@ export interface AlertRecord {
   dedupeKey: string;
   acknowledgedAt: string | null;
   resolvedAt: string | null;
+  /** 'weather' for alerts issued by the weather sync; absent or 'operator' for dispatcher alerts. */
+  source?: 'operator' | 'weather';
+  /** Human-readable basis for the alert (weather alerts). */
+  detail?: string;
 }
 
 /** WeatherAPI alert mirrored by the weather-sync function. Read-only in the dashboard. */

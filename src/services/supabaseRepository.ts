@@ -108,10 +108,17 @@ export type RealtimeChange =
   | { type: 'upsert'; row: EntityRow }
   | { type: 'delete'; id: string };
 
-/** Subscribe to INSERT/UPDATE/DELETE on one table. Returns an unsubscribe fn. */
+/** Channel health as reported by supabase-js (SUBSCRIBED, CHANNEL_ERROR, TIMED_OUT, CLOSED). */
+export type RealtimeChannelStatus = 'SUBSCRIBED' | 'CHANNEL_ERROR' | 'TIMED_OUT' | 'CLOSED';
+
+/**
+ * Subscribe to INSERT/UPDATE/DELETE on one table. Returns an unsubscribe fn.
+ * `onStatus` reports channel health so the UI can show when live updates are degraded.
+ */
 export function subscribeToTable(
   table: EntityTable,
   onChange: (change: RealtimeChange) => void,
+  onStatus?: (status: RealtimeChannelStatus) => void,
 ): () => void {
   const client = supabase;
   if (!client) return () => undefined;
@@ -129,7 +136,11 @@ export function subscribeToTable(
         onChange({ type: 'upsert', row: payload.new as EntityRow });
       },
     )
-    .subscribe();
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        onStatus?.(status);
+      }
+    });
   return () => {
     void client.removeChannel(channel);
   };
