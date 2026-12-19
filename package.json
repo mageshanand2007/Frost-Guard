@@ -13,7 +13,8 @@
     "test:alerts-logic": "esbuild scripts/alerts-logic.test.ts --bundle --platform=node --format=esm --tsconfig=tsconfig.app.json --log-level=warning --outfile=node_modules/.cache/alerts-logic.test.mjs && node node_modules/.cache/alerts-logic.test.mjs",
     "test:alerts-db": "node scripts/alerts-smoke.mjs",
     "test:live-map-logic": "esbuild scripts/live-map-logic.test.ts --bundle --platform=node --format=esm --tsconfig=tsconfig.app.json --log-level=warning --outfile=node_modules/.cache/live-map-logic.test.mjs && node node_modules/.cache/live-map-logic.test.mjs",
-    "test:live-map-db": "node scripts/live-map-smoke.mjs"
+    "test:live-map-db": "node scripts/live-map-smoke.mjs",
+    "test:weather-rules": "esbuild scripts/weather-rules.test.ts --bundle --platform=node --format=esm --tsconfig=tsconfig.app.json --log-level=warning --outfile=node_modules/.cache/weather-rules.test.mjs && node node_modules/.cache/weather-rules.test.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.7",

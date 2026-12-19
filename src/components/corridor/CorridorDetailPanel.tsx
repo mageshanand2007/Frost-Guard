@@ -196,6 +196,14 @@ export function CorridorDetailPanel({
           <Clock size={12} aria-hidden="true" />
           <span>Last updated: {corridor.lastUpdatedEst}</span>
         </div>
+        {corridor.weatherBasis && (
+          <div className="mt-1 text-[11px] text-ink-muted">
+            Weather: {corridor.weatherBasis.source} · {corridor.weatherBasis.location}
+            {corridor.weatherBasis.activeHazards.length > 0
+              ? ` · active: ${corridor.weatherBasis.activeHazards.join(', ')}`
+              : ' · no active weather hazards'}
+          </div>
+        )}
       </div>
 
       {/* Telemetry Metrics */}
@@ -226,7 +234,7 @@ export function CorridorDetailPanel({
         <div className="rounded-[var(--radius-md)] border border-subtle bg-elevated p-3">
           <div className="flex items-center gap-1.5 text-[11px] text-ink-muted">
             <CloudSnow size={13} aria-hidden="true" />
-            <span>Snow Accumulation</span>
+            <span>Snow Forecast (Today)</span>
           </div>
           <div className="fg-tabular mt-1 font-mono text-[15px] font-semibold text-ink-primary">
             {corridor.snowAccumulationCm.toFixed(1)} cm
@@ -236,7 +244,7 @@ export function CorridorDetailPanel({
         <div className="rounded-[var(--radius-md)] border border-subtle bg-elevated p-3">
           <div className="flex items-center gap-1.5 text-[11px] text-ink-muted">
             <ShieldCheck size={13} aria-hidden="true" />
-            <span>Ice Probability</span>
+            <span>Ice Indicator (Forecast)</span>
           </div>
           <div className="mt-1 flex items-center gap-2">
             <span className="fg-tabular font-mono text-[15px] font-semibold text-ink-primary">
