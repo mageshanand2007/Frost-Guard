@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Broadcast, CheckCircle, Clock, Warning } from '@phosphor-icons/react';
+import { Bell, Broadcast, CheckCircle, Clock, CloudSnow, Warning } from '@phosphor-icons/react';
 import { useOperationalData } from '@/data/OperationalDataProvider';
 import {
   ALERT_SEVERITY_LABELS,
@@ -252,12 +252,24 @@ export function OperationalAlertsPanel() {
                         New
                       </span>
                     )}
+                    {alert.source === 'weather' && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full border border-sev-advisory-border bg-sev-advisory-bg px-2 py-0.5 text-[10px] font-semibold text-sev-advisory"
+                        title="Generated automatically from the WeatherAPI forecast"
+                      >
+                        <CloudSnow size={11} weight="fill" aria-hidden="true" />
+                        Weather
+                      </span>
+                    )}
                     <span className="font-mono text-[10px] text-ink-muted">{alert.id}</span>
                   </div>
                   <p className="mt-1 truncate text-[13px] font-semibold text-ink-primary">{alert.title}</p>
                   <p className="text-[11px] text-ink-secondary">
-                    {alert.corridor} · {alert.channel}
+                    {alert.corridor} · {alert.source === 'weather' ? 'WeatherAPI forecast' : alert.channel}
                   </p>
+                  {alert.source === 'weather' && alert.detail && (
+                    <p className="mt-0.5 text-[11px] text-ink-muted">{alert.detail}</p>
+                  )}
                   <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 font-mono text-[10px] text-ink-muted">
                     <span className="inline-flex items-center gap-1">
                       <Clock size={11} aria-hidden="true" />
