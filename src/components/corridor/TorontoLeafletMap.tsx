@@ -9,10 +9,28 @@ import {
   ROUTE_STATUS_VISUALS,
 } from '@/services/fleetPresentation';
 import { getRouteProgressPolyline } from '@/services/fleetSimulator';
+import {
+  asPlottable,
+  describePositionSource,
+  isHighRisk,
+  plottablePolyline,
+  VEHICLE_TELEMETRY_SOURCE,
+} from '@/services/liveMapModel';
+import {
+  corridorPopupHtml,
+  fleetPositionPopupHtml,
+  incidentPopupHtml,
+  infrastructurePopupHtml,
+  riskZonePopupHtml,
+  routePopupHtml,
+  vehiclePopupHtml,
+  warmingCentrePopupHtml,
+} from '@/components/corridor/mapPopups';
 import type {
   CriticalInfrastructure,
   FleetPosition,
   MapLayerVisibility,
+  WarmingCentre,
   WeatherRiskZone,
   WinterCorridor,
 } from '@/types/corridor';
@@ -42,8 +60,22 @@ interface TorontoLeafletMapProps {
   selectedRouteId?: string | null;
   onSelectVehicle?: (id: string) => void;
   onSelectRoute?: (id: string) => void;
+  /** Warming centres from the warming_centres table (drawn when layers.warmingCentres is on). */
+  warmingCentres?: WarmingCentre[];
+  /**
+   * Show a detail popup when a feature is clicked. Off by default so the dashboard and
+   * corridor monitor keep their existing hover-tooltip behaviour.
+   */
+  richPopups?: boolean;
   heightClass?: string;
 }
+
+const POPUP_OPTIONS: L.PopupOptions = {
+  className: 'fg-leaflet-popup',
+  maxWidth: 300,
+  minWidth: 220,
+  autoPanPadding: [40, 40],
+};
 
 const TORONTO_CENTER: [number, number] = [43.702, -79.385];
 const DEFAULT_ZOOM = 11;
@@ -83,6 +115,8 @@ export function TorontoLeafletMap({
   selectedRouteId = null,
   onSelectVehicle,
   onSelectRoute,
+  warmingCentres = [],
+  richPopups = false,
   heightClass = 'h-[420px] sm:h-[480px]',
 }: TorontoLeafletMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -94,11 +128,15 @@ export function TorontoLeafletMap({
     snowIce: L.LayerGroup;
     corridors: L.LayerGroup;
     infrastructure: L.LayerGroup;
+    warmingCentres: L.LayerGroup;
     incidents: L.LayerGroup;
     fleet: L.LayerGroup;
     routes: L.LayerGroup;
     vehicles: L.LayerGroup;
   } | null>(null);
+  // Layers are redrawn on every GPS tick, so the open popup is remembered and reopened after a redraw.
+  const openPopupKeyRef = useRef<string | null>(null);
+  const rebuildingRef = useRef(false);
 
   const [zoomLevel, setZoomLevel] = useState(DEFAULT_ZOOM);
 
@@ -128,6 +166,7 @@ export function TorontoLeafletMap({
       snowIce: L.layerGroup().addTo(map),
       corridors: L.layerGroup().addTo(map),
       infrastructure: L.layerGroup().addTo(map),
+      warmingCentres: L.layerGroup().addTo(map),
       incidents: L.layerGroup().addTo(map),
       fleet: L.layerGroup().addTo(map),
       routes: L.layerGroup().addTo(map),
@@ -184,7 +223,25 @@ export function TorontoLeafletMap({
     const map = mapRef.current;
     if (!groups || !map) return;
 
+    // Popups are bound per feature. Keys let an open popup be reopened after the redraw.
+    const reopenKey = openPopupKeyRef.current;
+    const byKey = new Map<string, L.Layer>();
+    rebuildingRef.current = true;
     Object.values(groups).forEach((g) => g.clearLayers());
+
+    const bindPopup = (layer: L.Layer, html: string, key: string) => {
+      byKey.set(key, layer);
+      if (!richPopups) return;
+      layer.bindPopup(html, POPUP_OPTIONS);
+      layer.on('popupopen', () => {
+        openPopupKeyRef.current = key;
+      });
+      layer.on('popupclose', () => {
+        if (!rebuildingRef.current && openPopupKeyRef.current === key) {
+          openPopupKeyRef.current = null;
+        }
+      });
+    };
 
     // 1 & 2. Weather Risk Zones & Snow/Ice-Affected Areas
     zones.forEach((zone) => {
@@ -212,46 +269,66 @@ export function TorontoLeafletMap({
         onSelectZone(zone.id);
       });
 
+      bindPopup(poly, riskZonePopupHtml(zone), `zone:${zone.id}`);
       poly.addTo(isSnowIce ? groups.snowIce : groups.zones);
     });
 
-    // 3. Toronto Road Corridors
-    if (layers.corridors) {
-      corridors.forEach((corridor) => {
-        const cfg = getRiskColorConfig(corridor.riskLevel);
-        const isSelected = corridor.id === selectedCorridorId;
+    // 3. Toronto Road Corridors. Shown all, and/or High & Critical corridors highlighted.
+    corridors.forEach((corridor) => {
+      const highRisk = isHighRisk(corridor.riskLevel);
+      const showAll = Boolean(layers.corridors);
+      const showHighRisk = Boolean(layers.highRiskCorridors) && highRisk;
+      if (!showAll && !showHighRisk) return;
 
-        if (isSelected) {
-          L.polyline(corridor.coordinates, {
-            color: '#168BEB',
-            weight: 9,
-            opacity: 0.22,
-            interactive: false,
-          }).addTo(groups.corridors);
-        }
+      const coords = plottablePolyline(corridor.coordinates);
+      if (coords.length < 2) return;
 
-        const line = L.polyline(corridor.coordinates, {
+      const cfg = getRiskColorConfig(corridor.riskLevel);
+      const isSelected = corridor.id === selectedCorridorId;
+
+      if (isSelected) {
+        L.polyline(coords, {
+          color: '#168BEB',
+          weight: 9,
+          opacity: 0.22,
+          interactive: false,
+        }).addTo(groups.corridors);
+      }
+
+      if (showHighRisk) {
+        // Wide translucent halo marks High/Critical corridors without hiding their risk colour.
+        L.polyline(coords, {
           color: cfg.hex,
-          weight: isSelected ? 5.5 : 4,
-          opacity: isSelected ? 1 : 0.85,
-        });
+          weight: 12,
+          opacity: 0.2,
+          interactive: false,
+        }).addTo(groups.corridors);
+      }
 
-        line.bindTooltip(
-          `<strong>${corridor.shortName}</strong> (${corridor.roadCondition})<br/>${cfg.label} · ${corridor.temperatureC} °C · Snow ${corridor.snowAccumulationCm} cm`,
-          { className: 'fg-leaflet-tooltip', sticky: true },
-        );
-
-        line.on('click', () => {
-          onSelectCorridor(corridor.id);
-        });
-
-        line.addTo(groups.corridors);
+      const line = L.polyline(coords, {
+        color: cfg.hex,
+        weight: isSelected ? 5.5 : showHighRisk ? 4.5 : 4,
+        opacity: isSelected ? 1 : 0.85,
       });
-    }
+
+      line.bindTooltip(
+        `<strong>${corridor.shortName}</strong> (${corridor.roadCondition})<br/>${cfg.label} · ${corridor.temperatureC} °C · Snow ${corridor.snowAccumulationCm} cm`,
+        { className: 'fg-leaflet-tooltip', sticky: true },
+      );
+
+      line.on('click', () => {
+        onSelectCorridor(corridor.id);
+      });
+
+      bindPopup(line, corridorPopupHtml(corridor), `corridor:${corridor.id}`);
+      line.addTo(groups.corridors);
+    });
 
     // 4. Critical Infrastructure Markers
     if (layers.infrastructure) {
       infrastructure.forEach((inf) => {
+        const at = asPlottable(inf.lat, inf.lng);
+        if (!at) return;
         const color =
           inf.status === 'Icing Watch'
             ? '#F97316'
@@ -259,7 +336,7 @@ export function TorontoLeafletMap({
               ? '#D97706'
               : '#168BEB';
 
-        const marker = L.circleMarker([inf.lat, inf.lng], {
+        const marker = L.circleMarker(at, {
           radius: 6,
           color: '#FFFFFF',
           weight: 1.5,
@@ -276,14 +353,49 @@ export function TorontoLeafletMap({
           onSelectCorridor(inf.corridorId);
         });
 
+        bindPopup(marker, infrastructurePopupHtml(inf), `infra:${inf.id}`);
         marker.addTo(groups.infrastructure);
+      });
+    }
+
+    // 4b. Warming centres (warming_centres table, real coordinates)
+    if (layers.warmingCentres) {
+      warmingCentres.forEach((centre) => {
+        const at = asPlottable(centre.lat, centre.lng);
+        if (!at) return;
+        const color =
+          centre.status === 'Open'
+            ? '#0E9C70'
+            : centre.status === 'Near Capacity'
+              ? '#D97706'
+              : '#60758D';
+
+        const icon = L.divIcon({
+          className: '',
+          iconSize: [26, 26],
+          iconAnchor: [13, 13],
+          html: `<div style="width:26px;height:26px;border-radius:8px;background:${color};border:2px solid #FFFFFF;box-shadow:0 2px 8px rgba(23,43,69,0.25);display:flex;align-items:center;justify-content:center;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M3 11.5 12 4l9 7.5V20h-6v-5H9v5H3v-8.5Z" fill="#FFFFFF"/>
+            </svg>
+          </div>`,
+        });
+
+        const marker = L.marker(at, { icon, zIndexOffset: 200 });
+        marker.bindTooltip(
+          `<strong>${escapeHtml(centre.name)}</strong><br/>Warming centre · ${escapeHtml(centre.status)} · ${centre.occupied}/${centre.capacity} occupied`,
+          { className: 'fg-leaflet-tooltip' },
+        );
+        bindPopup(marker, warmingCentrePopupHtml(centre), `warming:${centre.id}`);
+        marker.addTo(groups.warmingCentres);
       });
     }
 
     // 5. Incident Locations
     if (layers.incidents) {
       incidents.forEach((inc) => {
-        if (inc.lat === undefined || inc.lng === undefined) return;
+        const at = asPlottable(inc.lat, inc.lng);
+        if (!at) return;
         const cfg = getRiskColorConfig(inc.riskLevel);
         const isSelected = inc.id === selectedIncidentId;
 
@@ -302,22 +414,26 @@ export function TorontoLeafletMap({
           </div>`,
         });
 
-        const marker = L.marker([inc.lat, inc.lng], { icon });
+        const marker = L.marker(at, { icon });
         marker.bindTooltip(
-          `<strong>${inc.id}</strong> · ${inc.title}<br/>${inc.riskLevel} · ${inc.status}`,
+          `<strong>${escapeHtml(inc.id)}</strong> · ${escapeHtml(inc.title)}<br/>${inc.riskLevel} · ${inc.status}`,
           { className: 'fg-leaflet-tooltip' },
         );
         marker.on('click', () => onSelectIncident(inc));
+        bindPopup(marker, incidentPopupHtml(inc), `incident:${inc.id}`);
         marker.addTo(groups.incidents);
       });
     }
 
-    // 6. Fleet Positions
+    // 6. Fleet Positions (dispatch units). Labelled by provenance, never as live unless verified.
     if (layers.fleet) {
       fleetPositions.forEach((pos) => {
+        const at = asPlottable(pos.lat, pos.lng);
+        if (!at) return;
         const unit = fleet.find((u) => u.id === pos.unitId);
         const isDeployed = unit?.status === 'Deployed';
         const dotColor = isDeployed ? '#0E9C70' : '#168BEB';
+        const source = describePositionSource(pos.provenance);
 
         const icon = L.divIcon({
           className: '',
@@ -325,18 +441,23 @@ export function TorontoLeafletMap({
           iconAnchor: [37, 11],
           html: `<div style="display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:9999px;background:rgba(255,255,255,0.96);border:1px solid ${dotColor};color:#172B45;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:600;white-space:nowrap;box-shadow:0 2px 8px rgba(22,139,235,0.22);">
             <span style="width:6px;height:6px;border-radius:9999px;background:${dotColor};display:inline-block;"></span>
-            <span>${pos.unitId}</span>
+            <span>${escapeHtml(pos.unitId)}</span>
           </div>`,
         });
 
-        const marker = L.marker([pos.lat, pos.lng], { icon });
+        const marker = L.marker(at, { icon });
         marker.bindTooltip(
-          `<strong>${unit?.callSign ?? pos.unitId}</strong> (${unit?.type ?? 'Fleet'})<br/>${unit?.status ?? 'Active'} · ${pos.speedKmh} km/h · Ping ${pos.lastPingEst}`,
+          `<strong>${escapeHtml(unit?.callSign ?? pos.unitId)}</strong> (${escapeHtml(unit?.type ?? 'Fleet')})<br/>${unit?.status ?? 'Active'} · ${Math.round(pos.speedKmh)} km/h · ${source.label} · Ping ${escapeHtml(pos.lastPingEst)}`,
           { className: 'fg-leaflet-tooltip' },
         );
         marker.on('click', () => {
           onSelectCorridor(pos.corridorId);
         });
+        bindPopup(
+          marker,
+          fleetPositionPopupHtml(pos, unit?.callSign ?? null),
+          `pos:${pos.unitId}`,
+        );
         marker.addTo(groups.fleet);
       });
     }
@@ -344,12 +465,12 @@ export function TorontoLeafletMap({
     // 7. Fleet Operations Routes (assigned, in-progress and completed)
     if (layers.routes) {
       routes.forEach((route) => {
-        if (route.waypoints.length < 2) return;
+        const latlngs = route.waypoints
+          .map((point) => asPlottable(point.lat, point.lng))
+          .filter((point): point is [number, number] => point !== null);
+        if (latlngs.length < 2) return;
         const visual = ROUTE_STATUS_VISUALS[route.status];
         const isSelected = route.id === selectedRouteId;
-        const latlngs = route.waypoints.map(
-          (point) => [point.lat, point.lng] as [number, number],
-        );
 
         const baseLine = L.polyline(latlngs, {
           color: visual.hex,
@@ -369,6 +490,7 @@ export function TorontoLeafletMap({
         baseLine.on('click', () => {
           onSelectRoute?.(route.id);
         });
+        bindPopup(baseLine, routePopupHtml(route), `route:${route.id}`);
         baseLine.addTo(groups.routes);
 
         if (route.completedKm > 0 && route.totalKm > 0) {
@@ -393,9 +515,11 @@ export function TorontoLeafletMap({
       });
     }
 
-    // 8. Simulated fleet vehicles (GPS-style AVL markers)
+    // 8. Fleet vehicles (AVL-style markers). Telemetry is always simulated in this app.
     if (layers.vehicles) {
       vehicles.forEach((vehicle) => {
+        const at = asPlottable(vehicle.telemetry.lat, vehicle.telemetry.lng);
+        if (!at) return;
         const visual = FLEET_STATUS_VISUALS[vehicle.status];
         const isSelected = vehicle.id === selectedVehicleId;
         const route = routes.find(
@@ -422,16 +546,13 @@ export function TorontoLeafletMap({
           </div>`,
         });
 
-        const marker = L.marker(
-          [vehicle.telemetry.lat, vehicle.telemetry.lng],
-          {
-            icon,
-            zIndexOffset: isSelected ? 1000 : 0,
-          },
-        );
+        const marker = L.marker(at, {
+          icon,
+          zIndexOffset: isSelected ? 1000 : 0,
+        });
 
         marker.bindTooltip(
-          `<strong>${escapeHtml(vehicle.callSign)}</strong> · ${escapeHtml(vehicle.type)}<br/>${vehicle.status} · ${Math.round(vehicle.telemetry.speedKmh)} km/h · SIMULATED GPS${
+          `<strong>${escapeHtml(vehicle.callSign)}</strong> · ${escapeHtml(vehicle.type)}<br/>${vehicle.status} · ${Math.round(vehicle.telemetry.speedKmh)} km/h · ${VEHICLE_TELEMETRY_SOURCE.label}${
             route ? `<br/>${escapeHtml(route.code)} · ${route.completedKm.toFixed(1)} / ${route.totalKm.toFixed(1)} km` : ''
           }`,
           { className: 'fg-leaflet-tooltip' },
@@ -440,17 +561,32 @@ export function TorontoLeafletMap({
         marker.on('click', () => {
           onSelectVehicle?.(vehicle.id);
         });
+        bindPopup(marker, vehiclePopupHtml(vehicle, route), `vehicle:${vehicle.id}`);
         marker.addTo(groups.vehicles);
       });
     }
+
+    // Reopen the popup the user had open, if its feature is still drawn.
+    const reopen = reopenKey ? byKey.get(reopenKey) : undefined;
+    if (reopen && richPopups) {
+      reopen.openPopup();
+      openPopupKeyRef.current = reopenKey;
+    } else {
+      openPopupKeyRef.current = null;
+    }
+    rebuildingRef.current = false;
   }, [
     corridors,
     zones,
     infrastructure,
+    warmingCentres,
     incidents,
     fleet,
     fleetPositions,
+    routes,
+    vehicles,
     layers,
+    richPopups,
     selectedCorridorId,
     selectedZoneId,
     selectedIncidentId,

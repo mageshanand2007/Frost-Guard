@@ -122,4 +122,8 @@ export interface MapLayerVisibility {
   fleet: boolean;
   vehicles: boolean;
   routes: boolean;
+  /** Optional: highlights High/Critical corridors. Absent means off, so existing maps are unchanged. */
+  highRiskCorridors?: boolean;
+  /** Optional: warming centre markers. Absent means off, so existing maps are unchanged. */
+  warmingCentres?: boolean;
 }

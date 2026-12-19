@@ -11,7 +11,9 @@
     "test:fleet-logic": "esbuild scripts/fleet-logic.test.ts --bundle --platform=node --format=esm --tsconfig=tsconfig.app.json --log-level=warning --outfile=node_modules/.cache/fleet-logic.test.mjs && node node_modules/.cache/fleet-logic.test.mjs",
     "test:fleet-db": "node scripts/fleet-smoke.mjs",
     "test:alerts-logic": "esbuild scripts/alerts-logic.test.ts --bundle --platform=node --format=esm --tsconfig=tsconfig.app.json --log-level=warning --outfile=node_modules/.cache/alerts-logic.test.mjs && node node_modules/.cache/alerts-logic.test.mjs",
-    "test:alerts-db": "node scripts/alerts-smoke.mjs"
+    "test:alerts-db": "node scripts/alerts-smoke.mjs",
+    "test:live-map-logic": "esbuild scripts/live-map-logic.test.ts --bundle --platform=node --format=esm --tsconfig=tsconfig.app.json --log-level=warning --outfile=node_modules/.cache/live-map-logic.test.mjs && node node_modules/.cache/live-map-logic.test.mjs",
+    "test:live-map-db": "node scripts/live-map-smoke.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.7",
