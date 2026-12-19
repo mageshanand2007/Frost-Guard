@@ -194,6 +194,43 @@ test('popups: simulated vehicle popup carries the SIMULATED GPS label', () => {
   assert.doesNotMatch(html, /Live GPS/);
 });
 
+// Geographic checks: every bundled point is a real GTA coordinate in [lat, lng] order,
+// and corridor lines follow road geometry instead of long straight jumps.
+const haversineKm = (a: [number, number], b: [number, number]) => {
+  const R = 6371, t = Math.PI / 180;
+  const dA = (b[0] - a[0]) * t, dO = (b[1] - a[1]) * t;
+  const h = Math.sin(dA / 2) ** 2 + Math.cos(a[0] * t) * Math.cos(b[0] * t) * Math.sin(dO / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+/** Corridors that still hold approximate straight-line geometry. Remove an entry once its road geometry is stored. */
+const KNOWN_STRAIGHT_LINE_CORRIDORS = new Set(['COR-KNG']);
+
+test('geo: every bundled corridor, zone, infrastructure and warming-centre point is inside the GTA box in lat/lng order', () => {
+  for (const c of TORONTO_CORRIDORS) {
+    assert.equal(isPlottableLatLng(c.center[0], c.center[1]), true, `${c.id} centre`);
+    for (const p of c.coordinates) assert.equal(isPlottableLatLng(p[0], p[1]), true, `${c.id} ${p.join(',')}`);
+  }
+  for (const x of CRITICAL_INFRASTRUCTURE) assert.equal(isPlottableLatLng(x.lat, x.lng), true, x.id);
+  for (const w of WARMING_CENTRES) assert.equal(isPlottableLatLng(w.lat, w.lng), true, w.id);
+  for (const z of TORONTO_RISK_ZONES) for (const p of z.polygon) assert.equal(isPlottableLatLng(p[0], p[1]), true, z.id);
+});
+
+test('geo: corridor lines have no straight segment longer than 4 km, except documented exceptions', () => {
+  for (const c of TORONTO_CORRIDORS) {
+    if (KNOWN_STRAIGHT_LINE_CORRIDORS.has(c.id)) continue;
+    for (let i = 1; i < c.coordinates.length; i++) {
+      const d = haversineKm(c.coordinates[i - 1], c.coordinates[i]);
+      assert.ok(d <= 4, `${c.id} segment ${i} is ${d.toFixed(2)} km`);
+    }
+  }
+});
+
+test('geo: Mitchell Field warming centre matches its address geocode (89 Church Ave) within 50 m', () => {
+  const wc = WARMING_CENTRES.find((w) => w.id === 'WC-03');
+  assert.ok(wc, 'WC-03 present');
+  assert.ok(haversineKm([wc!.lat, wc!.lng], [43.77455, -79.40835]) * 1000 < 50);
+});
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length > 0) {
   console.log(`Failed: ${failures.join('; ')}`);
